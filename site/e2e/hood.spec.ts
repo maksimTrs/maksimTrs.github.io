@@ -1,0 +1,146 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readPipeline } from "../test/pipeline-source";
+
+// Expectations come from content/pipeline.json, not from strings copied into the test.
+const { nodes } = readPipeline();
+const SHOW = /show the pipeline and architecture/i;
+
+const section = (page: Page) => page.locator("#project");
+const body = (page: Page) => page.locator("#hood-body");
+const node = (page: Page, id: string) => page.locator(`[data-node="${id}"]`);
+
+async function expand(page: Page) {
+  await section(page).getByRole("button", { name: SHOW }).click();
+  await expect(body(page)).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+
+test("is collapsed on every page load", async ({ page }) => {
+  const toggle = section(page).getByRole("button", { name: SHOW });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(body(page)).toBeHidden();
+});
+
+test("menu link opens the section and scrolls to it", async ({ page }) => {
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Under the hood" })
+    .click();
+  await expect(body(page)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Under the hood" }),
+  ).toBeInViewport();
+});
+
+test("Show and Hide toggle the section", async ({ page }) => {
+  await expand(page);
+  const hide = section(page).getByRole("button", { name: /hide the details/i });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await hide.click();
+  await expect(body(page)).toBeHidden();
+  await expect(
+    section(page).getByRole("button", { name: SHOW }),
+  ).toHaveAttribute("aria-expanded", "false");
+});
+
+test("draws every stage of pipeline.json, planned ones marked", async ({
+  page,
+}) => {
+  await expand(page);
+  await expect(page.locator("[data-node]")).toHaveCount(nodes.length);
+  for (const n of nodes) {
+    const button = node(page, n.id);
+    await expect(button).toBeVisible();
+    await expect(button).toContainText(n.label);
+    await expect(button).toContainText(n.sub);
+    if (n.status === "planned") await expect(button).toContainText("planned");
+    else await expect(button).not.toContainText("planned");
+  }
+});
+
+test("shows the details of every stage, planned lines tagged", async ({
+  page,
+}) => {
+  await expand(page);
+  for (const [i, n] of nodes.entries()) {
+    await node(page, n.id).click();
+    const detail = page.locator(`[data-detail="${n.id}"]`);
+    await expect(detail).toBeVisible();
+    await expect(detail.getByRole("heading", { level: 3 })).toHaveText(n.title);
+    await expect(detail).toContainText(n.what);
+    await expect(detail).toContainText(
+      `${String(i + 1).padStart(2, "0")} / ${String(nodes.length).padStart(2, "0")}`,
+    );
+    for (const item of [...n.runs, ...n.checks, ...n.limits]) {
+      const line = detail.locator("li", { hasText: item.text });
+      await expect(line).toHaveCount(1);
+      if (item.status === "planned")
+        await expect(line).toContainText("planned");
+      else await expect(line).not.toContainText("planned");
+    }
+    await detail.getByRole("button", { name: /back to the graph/i }).click();
+    await expect(node(page, n.id)).toBeFocused();
+  }
+});
+
+test("previous and next walk the stages in a ring", async ({ page }) => {
+  await expand(page);
+  const [first, second] = nodes;
+  const last = nodes[nodes.length - 1];
+  await node(page, first.id).click();
+  const detail = (id: string) => page.locator(`[data-detail="${id}"]`);
+  await detail(first.id)
+    .getByRole("button", { name: `${second.label} →` })
+    .click();
+  await expect(detail(second.id)).toBeVisible();
+  await detail(second.id)
+    .getByRole("button", { name: `← ${first.label}` })
+    .click();
+  await detail(first.id)
+    .getByRole("button", { name: `← ${last.label}` })
+    .click();
+  await expect(detail(last.id)).toBeVisible();
+});
+
+test.describe("pulses", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  const positions = (page: Page) =>
+    page.locator(".pulse").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return `${Math.round(r.x)},${Math.round(r.y)}`;
+      }),
+    );
+
+  test("move along the edges", async ({ page }) => {
+    await expand(page);
+    await expect(page.locator(".pulse").first()).toBeVisible();
+    const before = await positions(page);
+    await page.waitForTimeout(700);
+    expect(await positions(page)).not.toEqual(before);
+  });
+
+  test("stand still with ?freeze=1", async ({ page }) => {
+    await page.goto("/?freeze=1");
+    await expand(page);
+    await expect(page.locator(".pulse").first()).toBeVisible();
+    const before = await positions(page);
+    await page.waitForTimeout(700);
+    expect(await positions(page)).toEqual(before);
+  });
+});
+
+test("has no horizontal scroll when open", async ({ page }) => {
+  await expand(page);
+  await node(page, nodes[0].id).click();
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});

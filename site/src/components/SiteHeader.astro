@@ -6,6 +6,7 @@ import { CV_PDF } from "../lib/cv";
   <nav aria-label="Main">
     <a href="#experience">Experience</a>
     <a href="#skills">Skills</a>
+    <a href="#project">Under the hood</a>
   </nav>
   <a class="download" href={`/${CV_PDF}`} download>
     Download CV
@@ -50,8 +51,10 @@ import { CV_PDF } from "../lib/cv";
   }
 
   @media (max-width: 640px) {
+    /* Three links fit one row down to 375 px; Download CV takes the second row. */
     nav {
-      gap: 20px;
+      gap: 16px;
+      font-size: 13px;
     }
 
     .download {
