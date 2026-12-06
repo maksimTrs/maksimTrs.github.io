@@ -1,0 +1,111 @@
+---
+import type { Architecture } from "../lib/architecture";
+
+interface Props {
+  box: Architecture["boxes"][number];
+  /** Desktop canvas position; the narrow-screen chains leave it out. */
+  style?: string;
+}
+
+const { box, style } = Astro.props;
+const planned = box.status === "planned";
+---
+
+<div
+  class:list={["box", { ai: box.ai, planned }]}
+  data-arch-box={box.id}
+  style={style}
+>
+  <h4>
+    {box.title}
+    {/* A real space: the tag's margin alone would glue "Workerplanned" for screen readers. */}
+    {planned && (
+      <>
+        {" "}
+        <span class="tag">planned</span>
+      </>
+    )}
+  </h4>
+  <ul>
+    {box.items.map((i) => (
+      <li class:list={{ planned: i.status === "planned" }}>
+        {i.text}
+        {/* A planned box is tagged once, in its heading. */}
+        {i.status === "planned" && !planned && (
+          <>
+            {" "}
+            <span class="tag">planned</span>
+          </>
+        )}
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .box {
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--color-text);
+    background: var(--color-bg);
+  }
+
+  .box.ai {
+    border-color: var(--color-accent);
+  }
+
+  .box.planned {
+    border-style: dashed;
+    border-color: var(--color-text-secondary);
+  }
+
+  .box.ai.planned {
+    border-color: var(--color-accent);
+  }
+
+  h4 {
+    margin: 0 0 6px;
+    font: 500 12px var(--font-display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .box.ai h4 {
+    color: var(--color-accent);
+  }
+
+  .box.planned:not(.ai) h4 {
+    color: var(--color-text-secondary);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .box.planned ul,
+  li.planned {
+    color: var(--color-text-secondary);
+  }
+
+  .tag {
+    font: 500 10px var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  h4 .tag {
+    margin-left: 4px;
+  }
+
+  li .tag {
+    margin-left: 2px;
+    padding: 0 4px;
+    border: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+</style>

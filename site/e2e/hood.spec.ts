@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readArchitecture } from "../test/architecture-source";
 import { readPipeline } from "../test/pipeline-source";
 
 // Expectations come from content/pipeline.json, not from strings copied into the test.
@@ -143,4 +144,76 @@ test("has no horizontal scroll when open", async ({ page }) => {
       document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+});
+
+test.describe("architecture", () => {
+  const { boxes, flows } = readArchitecture();
+  const diagram = (page: Page) => page.locator("[data-architecture]");
+  const box = (page: Page, id: string) =>
+    diagram(page).locator(`[data-arch-box="${id}"]:visible`);
+
+  test("draws every box of architecture.json, planned ones marked", async ({
+    page,
+  }) => {
+    await expand(page);
+    await expect(
+      diagram(page).getByRole("heading", { level: 3, name: "Architecture" }),
+    ).toBeVisible();
+    await expect(diagram(page).locator("[data-arch-box]:visible")).toHaveCount(
+      boxes.length,
+    );
+    for (const b of boxes) {
+      const heading = box(page, b.id).getByRole("heading", { level: 4 });
+      await expect(heading).toContainText(b.title);
+      if (b.status === "planned")
+        await expect(heading).toContainText("planned");
+      else await expect(heading).not.toContainText("planned");
+      // A planned box is tagged once, in its heading; its items are planned by definition.
+      for (const item of b.items) {
+        const line = box(page, b.id).locator("li", { hasText: item.text });
+        await expect(line).toHaveCount(1);
+        if (item.status === "planned" && b.status === "live")
+          await expect(line).toContainText("planned");
+        else await expect(line).not.toContainText("planned");
+      }
+    }
+  });
+
+  test("turns into chains on a narrow screen", async ({ page, isMobile }) => {
+    await expand(page);
+    for (const f of flows) {
+      const title = diagram(page).getByText(f.title, { exact: true });
+      if (isMobile) await expect(title).toBeVisible();
+      else await expect(title).toBeHidden();
+      for (const s of f.steps.slice(1)) {
+        const arrow = diagram(page).getByText(`↓ ${s.arrow}`, { exact: true });
+        if (isMobile) await expect(arrow).toBeVisible();
+        else await expect(arrow).toBeHidden();
+      }
+    }
+  });
+
+  // Desktop boxes have fixed sizes so the arrows meet them: longer text must not get cut.
+  test("no box clips its text", async ({ page }) => {
+    await expand(page);
+    const clipped = await diagram(page)
+      .locator("[data-arch-box]:visible")
+      .evaluateAll((els) =>
+        els
+          .filter(
+            (el) =>
+              el.scrollHeight > el.clientHeight ||
+              el.scrollWidth > el.clientWidth,
+          )
+          .map((el) => (el as HTMLElement).dataset.archBox),
+      );
+    expect(clipped).toEqual([]);
+  });
+
+  test("stays in place while a stage's details are open", async ({ page }) => {
+    await expand(page);
+    await node(page, nodes[0].id).click();
+    await expect(page.locator(`[data-detail="${nodes[0].id}"]`)).toBeVisible();
+    await expect(diagram(page)).toBeVisible();
+  });
 });
