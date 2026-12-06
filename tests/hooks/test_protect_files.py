@@ -33,7 +33,16 @@ def test_env_example_is_allowed(run_hook, tmp_path, tool):
 
 
 @pytest.mark.parametrize("tool", ["Write", "Edit"])
-@pytest.mark.parametrize("name", ["ruff.toml", ".pre-commit-config.yaml", ".gitleaks.toml"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ruff.toml",
+        ".pre-commit-config.yaml",
+        ".gitleaks.toml",
+        "eslint.config.js",
+        ".prettierrc.json",
+    ],
+)
 def test_linter_config_edit_is_blocked(run_hook, tmp_path, tool, name):
     result = run_hook(SCRIPT, file_event(tool, str(tmp_path / name)))
 

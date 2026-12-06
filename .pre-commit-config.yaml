@@ -35,3 +35,19 @@ repos:
         entry: uv run --frozen ruff format --force-exclude
         language: system
         types_or: [python, pyi]
+
+  # Site (Astro/TS): tools from site/package-lock.json. In CI these run in the `site` job.
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (site)
+        entry: npm --prefix site run format --silent
+        language: system
+        files: ^site/
+        pass_filenames: false
+      - id: eslint
+        name: eslint (site)
+        entry: npm --prefix site run lint --silent
+        language: system
+        files: ^site/
+        pass_filenames: false
