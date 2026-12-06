@@ -56,6 +56,26 @@ for (const section of ["Experience", "Skills"]) {
   });
 }
 
+test("shows location and profile links on the first screen", async ({
+  page,
+}) => {
+  const masthead = page.locator(".masthead");
+  const footer = page.locator("footer");
+  // The footer has carried these since 1.4: the masthead must repeat them, not drift from them.
+  const footerText = (await footer.locator("span").first().textContent()) ?? "";
+  const location = footerText.split("·").at(-1)?.trim() ?? "";
+  expect(location).not.toBe("");
+  await expect(masthead).toContainText(location);
+
+  for (const name of ["LinkedIn", "GitHub"]) {
+    const link = masthead.getByRole("link", { name });
+    await expect(link).toBeInViewport();
+    const href = await footer.getByRole("link", { name }).getAttribute("href");
+    expect(href).toBeTruthy();
+    await expect(link).toHaveAttribute("href", href ?? "");
+  }
+});
+
 test("has no horizontal scroll", async ({ page }) => {
   const overflow = await page.evaluate(
     () =>
