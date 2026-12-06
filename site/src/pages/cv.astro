@@ -136,6 +136,12 @@ const { Content } = await render(entry);
       display: none;
     }
 
+    /* PROBE: drop the last section from the PDF */
+    .cv :global(h2:last-of-type),
+    .cv :global(h2:last-of-type ~ *) {
+      display: none;
+    }
+
     .cv {
       max-width: none;
       padding: 0;
