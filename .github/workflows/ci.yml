@@ -149,6 +149,8 @@ jobs:
       - run: mkdir -p "$LOG_DIR" && npm ci 2>&1 | tee -a "$LOG_DIR/e2e.log"
       - run: npx playwright install --with-deps chromium 2>&1 | tee -a "$LOG_DIR/e2e.log"
       - run: npm run build 2>&1 | tee -a "$LOG_DIR/e2e.log"
+      # The CV PDF, printed the same way deploy.yml does it; e2e downloads and checks it.
+      - run: npm run pdf 2>&1 | tee -a "$LOG_DIR/e2e.log"
       # Reporters: list (log), github (annotations), html (artifact).
       - run: npm run e2e 2>&1 | tee -a "$LOG_DIR/e2e.log"
       - if: failure()
@@ -162,6 +164,7 @@ jobs:
             ci-logs/
             site/playwright-report/
             site/test-results/
+            site/dist/*.pdf
           retention-days: 7
           if-no-files-found: ignore
 

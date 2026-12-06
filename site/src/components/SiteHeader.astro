@@ -1,8 +1,15 @@
+---
+import { CV_PDF } from "../lib/cv";
+---
+
 <header class="site-header">
   <nav aria-label="Main">
     <a href="#experience">Experience</a>
     <a href="#skills">Skills</a>
   </nav>
+  <a class="download" href={`/${CV_PDF}`} download>
+    Download CV
+  </a>
 </header>
 
 <style>
@@ -11,6 +18,11 @@
     margin: 0 auto;
     padding: 24px var(--page-gutter);
     border-bottom: 1px solid var(--color-text);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 28px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   nav {
@@ -26,6 +38,25 @@
   a {
     color: var(--color-text);
     text-decoration: none;
+  }
+
+  .download {
+    padding: 8px 16px;
+    border: 1px solid var(--color-text);
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 640px) {
+    nav {
+      gap: 20px;
+    }
+
+    .download {
+      padding: 6px 12px;
+    }
   }
 
   a:hover,

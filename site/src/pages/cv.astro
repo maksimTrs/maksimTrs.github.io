@@ -1,0 +1,179 @@
+---
+import { getEntry, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import { CV_PDF } from "../lib/cv";
+
+// The whole body of content/resume.md, as written: every section reaches the CV and its PDF.
+const entry = await getEntry("resume", "resume");
+if (!entry) {
+  throw new Error("content/resume.md: not found");
+}
+const { Content } = await render(entry);
+---
+
+<Base
+  title={`${entry.data.name} — CV`}
+  description={`${entry.data.name} — ${entry.data.title}`}
+>
+  <nav class="toolbar" aria-label="CV">
+    <a href="/">← Back to the site</a>
+    <a href={`/${CV_PDF}`} download>
+      Download PDF
+    </a>
+  </nav>
+  <main class="cv">
+    <Content />
+  </main>
+</Base>
+
+<style>
+  .toolbar {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px 32px 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+
+  .cv {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 24px 32px 64px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .cv :global(h1) {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 34px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  .cv :global(h1 + p) {
+    margin: 6px 0 0;
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .cv :global(h1 + p strong) {
+    font-weight: 500;
+  }
+
+  .cv :global(hr) {
+    display: none;
+  }
+
+  .cv :global(h2) {
+    margin: 22px 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-text);
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .cv :global(h3) {
+    margin: 14px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .cv :global(p),
+  .cv :global(ul) {
+    margin: 4px 0;
+  }
+
+  .cv :global(ul) {
+    padding-left: 18px;
+  }
+
+  /* In resume.md, italics are only the role meta lines: one per line, like the source. */
+  .cv :global(em) {
+    display: block;
+    color: var(--color-text-secondary);
+  }
+
+  .cv :global(table) {
+    border-collapse: collapse;
+  }
+
+  .cv :global(th),
+  .cv :global(td) {
+    padding: 2px 16px 2px 0;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  @media screen and (max-width: 640px) {
+    .toolbar,
+    .cv {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+
+    .cv :global(h1) {
+      font-size: 24px;
+      letter-spacing: 0.16em;
+    }
+  }
+
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  @media print {
+    .toolbar {
+      display: none;
+    }
+
+    .cv {
+      max-width: none;
+      padding: 0;
+      font-size: 9.5pt;
+      line-height: 1.4;
+    }
+
+    /* Wide tracking splits words into letters for PDF text extractors (ATS): keep it light. */
+    .cv :global(h1) {
+      font-size: 22pt;
+      letter-spacing: 0.08em;
+    }
+
+    .cv :global(h1 + p) {
+      letter-spacing: 0.04em;
+    }
+
+    .cv :global(h2) {
+      margin-top: 12pt;
+      padding-top: 5pt;
+      font-size: 10pt;
+      letter-spacing: 0.06em;
+      break-after: avoid;
+    }
+
+    .cv :global(h3) {
+      margin-top: 7pt;
+      font-size: 10pt;
+      break-after: avoid;
+    }
+
+    .cv :global(li),
+    .cv :global(tr) {
+      break-inside: avoid;
+    }
+
+    .cv :global(a) {
+      color: inherit;
+    }
+  }
+</style>
