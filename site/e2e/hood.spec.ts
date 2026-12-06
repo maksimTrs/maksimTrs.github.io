@@ -55,10 +55,11 @@ test("draws every stage of pipeline.json, planned ones marked", async ({
   for (const n of nodes) {
     const button = node(page, n.id);
     await expect(button).toBeVisible();
-    await expect(button).toContainText(n.label);
-    await expect(button).toContainText(n.sub);
-    if (n.status === "planned") await expect(button).toContainText("planned");
-    else await expect(button).not.toContainText("planned");
+    // Exact names: a tag glued to its word ("Evalsplanned") reads as one word aloud.
+    const tag = n.status === "planned" ? "planned · " : "";
+    await expect(button).toHaveAccessibleName(
+      `${n.label} ${tag}${n.sub} — open details`,
+    );
   }
 });
 
@@ -78,9 +79,9 @@ test("shows the details of every stage, planned lines tagged", async ({
     for (const item of [...n.runs, ...n.checks, ...n.limits]) {
       const line = detail.locator("li", { hasText: item.text });
       await expect(line).toHaveCount(1);
-      if (item.status === "planned")
-        await expect(line).toContainText("planned");
-      else await expect(line).not.toContainText("planned");
+      await expect(line).toHaveText(
+        item.status === "planned" ? `${item.text} planned` : item.text,
+      );
     }
     await detail.getByRole("button", { name: /back to the graph/i }).click();
     await expect(node(page, n.id)).toBeFocused();
@@ -164,17 +165,18 @@ test.describe("architecture", () => {
     );
     for (const b of boxes) {
       const heading = box(page, b.id).getByRole("heading", { level: 4 });
-      await expect(heading).toContainText(b.title);
-      if (b.status === "planned")
-        await expect(heading).toContainText("planned");
-      else await expect(heading).not.toContainText("planned");
+      await expect(heading).toHaveText(
+        b.status === "planned" ? `${b.title} planned` : b.title,
+      );
       // A planned box is tagged once, in its heading; its items are planned by definition.
       for (const item of b.items) {
         const line = box(page, b.id).locator("li", { hasText: item.text });
         await expect(line).toHaveCount(1);
-        if (item.status === "planned" && b.status === "live")
-          await expect(line).toContainText("planned");
-        else await expect(line).not.toContainText("planned");
+        await expect(line).toHaveText(
+          item.status === "planned" && b.status === "live"
+            ? `${item.text} planned`
+            : item.text,
+        );
       }
     }
   });

@@ -156,8 +156,12 @@ const columns = (n: Pipeline["nodes"][number]) => [
               {c.items.map((item) => (
                 <li class:list={{ planned: item.status === "planned" }}>
                   {item.text}
+                  {/* A real space: the tag's margin alone would glue the words. */}
                   {item.status === "planned" && (
-                    <span class="tag">planned</span>
+                    <>
+                      {" "}
+                      <span class="tag">planned</span>
+                    </>
                   )}
                 </li>
               ))}
@@ -444,7 +448,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
   }
 
   li .tag {
-    margin-left: 8px;
+    margin-left: 4px;
     padding: 1px 5px;
     border: 1px solid var(--color-line);
     white-space: nowrap;
