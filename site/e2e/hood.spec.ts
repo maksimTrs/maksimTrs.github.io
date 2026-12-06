@@ -219,3 +219,36 @@ test.describe("architecture", () => {
     await expect(diagram(page)).toBeVisible();
   });
 });
+
+test.describe("hero", () => {
+  const MINI = ["claude-code", "hooks", "ci", "ai-review", "evals", "deploy"];
+  const hero = (page: Page) => page.locator(".hero");
+
+  test("call to action opens the section and scrolls to it", async ({
+    page,
+  }) => {
+    const cta = hero(page).getByRole("link", {
+      name: /under the hood · how this site is built/i,
+    });
+    await expect(cta).toHaveAttribute("href", "#project");
+    await cta.click();
+    await expect(body(page)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Under the hood" }),
+    ).toBeInViewport();
+  });
+
+  test("mini pipeline follows pipeline.json, planned stages marked", async ({
+    page,
+  }) => {
+    const stages = hero(page).getByRole("list", {
+      name: /how a change ships/i,
+    });
+    const expected = MINI.map((id) => {
+      const n = nodes.find((x) => x.id === id);
+      if (!n) throw new Error(`no node ${id} in pipeline.json`);
+      return n.status === "planned" ? `${n.label} planned` : n.label;
+    });
+    await expect(stages.getByRole("listitem")).toHaveText(expected);
+  });
+});
