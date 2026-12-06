@@ -28,3 +28,4 @@ __pycache__/
 node_modules/
 site/dist/
 site/.astro/
+ci-logs/

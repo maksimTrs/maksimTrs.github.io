@@ -1,5 +1,9 @@
 # Required checks on main (ruleset protect-main): lint, test, gitleaks, site.
 # Renaming a job breaks the ruleset — update it in the same PR.
+#
+# Reporting, same in every job:
+# - annotations on the PR diff: ruff (RUFF_OUTPUT_FORMAT=github), eslint/tsc (setup-node matchers);
+# - on failure: tail of the job log in the job summary + the full log as an artifact (7 days).
 name: CI
 
 on:
@@ -13,6 +17,13 @@ permissions: {}
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: `cmd | tee` fails when cmd fails
+
+env:
+  LOG_DIR: ${{ github.workspace }}/ci-logs
 
 jobs:
   lint:
@@ -35,9 +46,21 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       # gitleaks hook scans staged changes only — a no-op in CI; the gitleaks job covers it.
       # prettier/eslint need site/node_modules — the site job runs them.
-      - run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
+      - run: |
+          mkdir -p "$LOG_DIR"
+          uv run --frozen pre-commit run --all-files --show-diff-on-failure 2>&1 | tee "$LOG_DIR/lint.log"
         env:
           SKIP: gitleaks,prettier,eslint
+          RUFF_OUTPUT_FORMAT: github
+      - if: failure()
+        run: .github/scripts/summary-on-failure.sh "lint — pre-commit failed" "$LOG_DIR/lint.log"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-logs
+          path: ci-logs/
+          retention-days: 7
+          if-no-files-found: ignore
 
   test:
     name: test
@@ -53,7 +76,20 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run --frozen pytest
+      - run: |
+          mkdir -p "$LOG_DIR"
+          uv run --frozen pytest --junitxml="$LOG_DIR/junit.xml" 2>&1 | tee "$LOG_DIR/pytest.log"
+      - if: success()
+        run: echo "### ✅ test — $(tail -n 1 "$LOG_DIR/pytest.log" | tr -d '=')" >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: .github/scripts/summary-on-failure.sh "test — pytest failed" "$LOG_DIR/pytest.log"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: ci-logs/
+          retention-days: 7
+          if-no-files-found: ignore
 
   site:
     name: site
@@ -63,6 +99,7 @@ jobs:
       contents: read
     defaults:
       run:
+        shell: bash
         working-directory: site
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,11 +110,21 @@ jobs:
           node-version-file: site/.node-version
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run check
-      - run: npm run build
+      - run: mkdir -p "$LOG_DIR" && npm ci 2>&1 | tee -a "$LOG_DIR/site.log"
+      - run: npm run format:check 2>&1 | tee -a "$LOG_DIR/site.log"
+      - run: npm run lint 2>&1 | tee -a "$LOG_DIR/site.log"
+      - run: npm run check 2>&1 | tee -a "$LOG_DIR/site.log"
+      - run: npm run build 2>&1 | tee -a "$LOG_DIR/site.log"
+      - if: failure()
+        working-directory: .
+        run: .github/scripts/summary-on-failure.sh "site — check failed" "$LOG_DIR/site.log"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-logs
+          path: ci-logs/
+          retention-days: 7
+          if-no-files-found: ignore
 
   gitleaks:
     name: gitleaks
@@ -91,6 +138,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Writes its own job summary and uploads a SARIF artifact when it finds a leak.
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
