@@ -15,7 +15,7 @@ Portfolio site with an AI chat about the owner's resume, plus the full AI harnes
 ## Commands
 
 - Tests: `uv run pytest --cache-clear`
-- Site (in `site/`): `npm run dev` / `build` / `check` / `lint` / `format` / `test` (Vitest) / `e2e` (Playwright, needs `build` first)
+- Site (in `site/`): `npm run dev` / `build` / `check` / `lint` / `format` / `test` (Vitest) / `pdf` (prints `/cv` into `dist/`, needs `build`) / `e2e` (Playwright, needs `build` and `pdf`)
 - All pre-commit checks: `uv run pre-commit run --all-files`
 - Lint / format Python: `uv run ruff check --fix .` / `uv run ruff format .`
 
