@@ -136,6 +136,53 @@ test.describe("pulses", () => {
   });
 });
 
+// Labels sit on a white plate: an edge under one hides there, and so would its pulse.
+test("no edge runs under a stage's label", async ({ page }) => {
+  await expand(page);
+  const crossings = await page.locator("[data-graph]").evaluate((graph) => {
+    const svg = [...graph.querySelectorAll("svg")].find(
+      (s) => getComputedStyle(s).display !== "none",
+    );
+    if (!svg) throw new Error("no visible edges");
+    const box = svg.getBoundingClientRect();
+    const px = (len: SVGAnimatedLength, size: number) =>
+      len.baseVal.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE
+        ? (len.baseVal.valueInSpecifiedUnits * size) / 100
+        : len.baseVal.value;
+    const labels = [...graph.querySelectorAll<HTMLElement>("[data-node]")].map(
+      (n) => ({
+        id: n.dataset.node,
+        r: (n.querySelector(".text") as HTMLElement).getBoundingClientRect(),
+      }),
+    );
+    const hits: string[] = [];
+    for (const line of svg.querySelectorAll("line")) {
+      const x1 = box.left + px(line.x1, box.width);
+      const y1 = box.top + px(line.y1, box.height);
+      const x2 = box.left + px(line.x2, box.width);
+      const y2 = box.top + px(line.y2, box.height);
+      const steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2);
+      for (const { id, r } of labels) {
+        for (let i = 0; i <= steps; i++) {
+          const x = x1 + ((x2 - x1) * i) / steps;
+          const y = y1 + ((y2 - y1) * i) / steps;
+          if (
+            x > r.left + 1 &&
+            x < r.right - 1 &&
+            y > r.top + 1 &&
+            y < r.bottom - 1
+          ) {
+            hits.push(`${line.dataset.edge} under ${id}`);
+            break;
+          }
+        }
+      }
+    }
+    return hits;
+  });
+  expect(crossings).toEqual([]);
+});
+
 test("has no horizontal scroll when open", async ({ page }) => {
   await expand(page);
   await node(page, nodes[0].id).click();
