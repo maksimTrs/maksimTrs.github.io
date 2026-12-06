@@ -89,7 +89,7 @@
       "ai": true,
       "status": "planned",
       "items": [
-        { "text": "Chat workspace — Haiku, monthly cap", "status": "planned" },
+        { "text": "Chat workspace — Haiku, $5 / mo", "status": "planned" },
         { "text": "Evals workspace — its own cap", "status": "planned" },
         { "text": "Spend alerts by email", "status": "planned" }
       ]
