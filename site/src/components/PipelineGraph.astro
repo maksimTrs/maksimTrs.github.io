@@ -8,6 +8,8 @@ interface Props {
 const { nodes, edges } = Astro.props.pipeline;
 
 // Node positions in % of the graph box (design/mockups/Pipeline.dc.html): [desktop, mobile].
+// Edges must never run under a label (e2e checks it): AI review sits above the main line,
+// Evals and Observability below it; on mobile the branches form a second column.
 const LAYOUT: Record<string, [[number, number], [number, number]]> = {
   "claude-code": [
     [7, 30],
@@ -15,33 +17,44 @@ const LAYOUT: Record<string, [[number, number], [number, number]]> = {
   ],
   hooks: [
     [22, 30],
-    [10, 18],
+    [10, 16],
   ],
   ci: [
     [37, 30],
-    [10, 30],
+    [10, 26],
   ],
   // Off the main line: today CI deploys straight away, review is a branch around it.
   "ai-review": [
-    [53, 10],
-    [52, 37],
+    [53, 18],
+    [62, 39],
   ],
   evals: [
-    [45, 74],
-    [52, 49],
+    [53, 70],
+    [62, 47],
   ],
   deploy: [
     [70, 30],
-    [10, 57],
+    [10, 62],
   ],
   "chat-api": [
     [89, 30],
-    [10, 70],
+    [10, 73],
   ],
   observability: [
-    [80, 74],
-    [10, 84],
+    [72, 70],
+    [62, 88],
   ],
+};
+// Label side, so no edge runs under a label. Desktop: the top row is labelled above (edges
+// leave it downwards to the branches), the bottom row below. Mobile: labels sit to the
+// right, vertically centred unless an edge leaves or arrives on that side.
+const LABEL: Record<string, string[]> = {
+  "claude-code": ["d-above"],
+  hooks: ["d-above"],
+  ci: ["d-above", "m-above"],
+  "ai-review": ["d-above"],
+  deploy: ["d-above", "m-below"],
+  "chat-api": ["d-above", "m-above"],
 };
 
 const at = (id: string) => {
@@ -54,6 +67,7 @@ const isLive = (id: string) => byId.get(id)?.status === "live";
 const pad = (n: number) => String(n).padStart(2, "0");
 const lines = edges.map((e) => ({
   ...e,
+  id: `${e.from}>${e.to}`,
   planned: !isLive(e.from) || !isLive(e.to),
   from: at(e.from),
   to: at(e.to),
@@ -76,6 +90,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
       {lines.map((l) => (
         <line
           class:list={{ feedback: l.feedback, planned: l.planned }}
+          data-edge={l.id}
           x1={`${l.from[layout][0]}%`}
           y1={`${l.from[layout][1]}%`}
           x2={`${l.to[layout][0]}%`}
@@ -97,7 +112,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
     return (
       <button
         type="button"
-        class:list={["node", { ai: n.ai, planned }]}
+        class:list={["node", LABEL[n.id], { ai: n.ai, planned }]}
         data-node={n.id}
         style={`--dx:${d[0]}%;--dy:${d[1]}%;--mx:${m[0]}%;--my:${m[1]}%`}
       >
@@ -256,6 +271,11 @@ const columns = (n: Pipeline["nodes"][number]) => [
     font: 500 13px var(--font-mono);
     text-align: center;
     cursor: pointer;
+  }
+
+  .node.d-above {
+    flex-direction: column-reverse;
+    transform: translate(-50%, calc(-100% + 9px));
   }
 
   .node:focus-visible {
@@ -469,7 +489,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
 
   @media (max-width: 719px) {
     .graph {
-      height: 760px;
+      height: 900px;
     }
 
     .edges.desktop {
@@ -487,13 +507,30 @@ const columns = (n: Pipeline["nodes"][number]) => [
       --ty: var(--mty);
     }
 
-    .node {
+    .node,
+    .node.d-above {
       left: var(--mx);
       top: var(--my);
       transform: translate(-9px, -50%);
       flex-direction: row;
       align-items: center;
       text-align: left;
+    }
+
+    /* Label bottom at the node's bottom: edges leave downwards to the right of it. */
+    .node.m-above {
+      align-items: flex-end;
+      transform: translate(-9px, calc(-100% + 9px));
+    }
+
+    /* Label top at the node's top: edges arrive from above on the right. */
+    .node.m-below {
+      align-items: flex-start;
+      transform: translate(-9px, -9px);
+    }
+
+    .text {
+      max-width: 150px;
     }
 
     .detail {
