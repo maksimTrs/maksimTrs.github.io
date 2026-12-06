@@ -1,0 +1,304 @@
+---
+import ArchitectureBox from "./ArchitectureBox.astro";
+import type { Architecture } from "../lib/architecture";
+
+interface Props {
+  architecture: Architecture;
+}
+
+const { summary, boxes, links, flows } = Astro.props.architecture;
+
+// Desktop layout in px on a 1136 × 640 canvas (design/mockups/Architecture.dc.html,
+// plus the Telegram block from docs/alerting.md): [x, y, width, height].
+const BOXES: Record<string, [number, number, number, number]> = {
+  visitor: [0, 36, 240, 100],
+  dev: [0, 300, 240, 250],
+  pages: [306, 36, 238, 100],
+  actions: [306, 300, 238, 250],
+  worker: [626, 36, 238, 216],
+  gateway: [650, 268, 214, 70],
+  d1: [626, 356, 238, 140],
+  telegram: [930, 36, 206, 140],
+  anthropic: [930, 200, 206, 160],
+  observability: [930, 390, 206, 160],
+};
+const FRAMES = [
+  { label: "GitHub", x: 290 },
+  { label: "Cloudflare · free plan", x: 610 },
+];
+// Path of each link and where its label sits, keyed "from>to".
+const LINKS: Record<string, { d: string; at?: [number, number] }> = {
+  "visitor>pages": { d: "M240 86 H304", at: [246, 78] },
+  "visitor>worker": { d: "M120 136 V180 H624", at: [300, 174] },
+  "dev>actions": { d: "M240 425 H304", at: [246, 417] },
+  "actions>pages": { d: "M425 300 V138", at: [432, 250] },
+  "worker>gateway": { d: "M757 252 V266" },
+  "worker>d1": { d: "M638 252 V354" },
+  "gateway>anthropic": { d: "M864 303 H928", at: [870, 295] },
+  "worker>telegram": { d: "M864 80 H928", at: [867, 72] },
+  "worker>observability": { d: "M864 130 H900 V470 H928", at: [870, 425] },
+  "dev>observability": { d: "M120 550 V620 H1033 V552", at: [430, 614] },
+};
+
+const must = <T,>(value: T | undefined, what: string): T => {
+  if (value === undefined) throw new Error(`ArchitectureDiagram: ${what}`);
+  return value;
+};
+const byId = new Map(boxes.map((b) => [b.id, b]));
+const live = (id: string) => byId.get(id)?.status === "live";
+const ai = (id: string) => byId.get(id)?.ai === true;
+const lines = links.map((l) => {
+  const key = `${l.from}>${l.to}`;
+  const planned = !live(l.from) || !live(l.to);
+  // A paid AI call stays blue even while planned (it fades instead); others go grey.
+  const tone =
+    ai(l.from) && ai(l.to)
+      ? planned
+        ? "ai-planned"
+        : "ai"
+      : planned
+        ? "planned"
+        : "ink";
+  return { ...l, ...must(LINKS[key], `no layout for link ${key}`), tone };
+});
+const place = (id: string) => {
+  const [x, y, w, h] = must(BOXES[id], `no layout for box ${id}`);
+  return `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+};
+const steps = flows.map((f) => ({
+  ...f,
+  steps: f.steps.map((s) => ({
+    ...s,
+    box: must(byId.get(s.box), `unknown box ${s.box}`),
+  })),
+}));
+---
+
+<div class="architecture" data-architecture>
+  <div class="head">
+    <h3>Architecture</h3>
+    <p>
+      Where each part runs and what it talks to. Blue = paid AI calls, dashed
+      line = traces, dashed box = planned, not built yet.
+    </p>
+  </div>
+  <figure>
+    <figcaption class="visually-hidden">{summary}</figcaption>
+
+    <div class="desk">
+      {FRAMES.map((f) => (
+        <div class="frame" style={`left:${f.x}px`}>
+          <p>{f.label}</p>
+        </div>
+      ))}
+      <svg viewBox="0 0 1136 640" aria-hidden="true">
+        <defs>
+          {["ink", "ai", "ai-planned", "planned"].map((tone) => (
+            <marker
+              id={`arch-arrow-${tone}`}
+              class={tone}
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0 L8 4 L0 8 z" />
+            </marker>
+          ))}
+        </defs>
+        {lines.map((l) => (
+          <path
+            class:list={["link", l.tone, { trace: l.trace }]}
+            d={l.d}
+            marker-end={`url(#arch-arrow-${l.tone})`}
+          />
+        ))}
+        {lines.map(
+          (l) =>
+            l.at &&
+            l.label && (
+              <text x={l.at[0]} y={l.at[1]}>
+                {l.label}
+              </text>
+            ),
+        )}
+      </svg>
+      {boxes.map((b) => (
+        <ArchitectureBox box={b} style={place(b.id)} />
+      ))}
+    </div>
+
+    <div class="chains">
+      {steps.map((f) => (
+        <div class="chain">
+          <p class="chain-title">{f.title}</p>
+          {f.steps.map(({ box: b, arrow }) => (
+            <>
+              {arrow && <p class="arrow">↓ {arrow}</p>}
+              <ArchitectureBox box={b} />
+            </>
+          ))}
+        </div>
+      ))}
+    </div>
+  </figure>
+</div>
+
+<style>
+  .architecture {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 16px;
+    /* The desktop canvas is a fixed 1136 px: narrower than that, the chains take over. */
+    container-type: inline-size;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    align-items: baseline;
+  }
+
+  h3 {
+    flex: 1 1 220px;
+    margin: 0;
+    font: 400 22px var(--font-display);
+  }
+
+  .head p {
+    flex: 999 1 560px;
+    min-width: 0;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .desk {
+    display: none;
+    position: relative;
+    width: 1136px;
+    height: 640px;
+  }
+
+  .frame {
+    position: absolute;
+    top: 0;
+    width: 270px;
+    height: 600px;
+    box-sizing: border-box;
+    border: 1px dashed #aeb5be;
+  }
+
+  .frame p {
+    margin: 8px 12px;
+    font: 500 11px var(--font-display);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .link {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1;
+  }
+
+  .link.trace {
+    stroke-dasharray: 4 4;
+  }
+
+  .link.ai,
+  .link.ai-planned {
+    stroke: var(--color-accent);
+  }
+
+  .link.planned {
+    stroke: var(--color-line);
+  }
+
+  marker path {
+    fill: var(--color-text);
+  }
+
+  marker.ai path,
+  marker.ai-planned path {
+    fill: var(--color-accent);
+  }
+
+  marker.planned path {
+    fill: var(--color-line);
+  }
+
+  .link.ai-planned,
+  marker.ai-planned {
+    opacity: 0.5;
+  }
+
+  text {
+    font: 11px var(--font-mono);
+    fill: var(--color-text-secondary);
+  }
+
+  .chains {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .chain {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chain-title {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-display);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .arrow {
+    margin: 0 0 0 14px;
+    padding: 6px 0 6px 18px;
+    border-left: 1px solid var(--color-text);
+    font: 11px var(--font-mono);
+    color: var(--color-text-secondary);
+  }
+
+  /* Last, so it wins over the base display of both layouts. */
+  @container (min-width: 1136px) {
+    .desk {
+      display: block;
+    }
+
+    .chains {
+      display: none;
+    }
+  }
+</style>

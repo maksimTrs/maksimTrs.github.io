@@ -1,0 +1,161 @@
+{
+  "summary": "The visitor loads the static site from GitHub Pages; chat questions will go to a Cloudflare Worker that checks Turnstile and limits, keeps counters in D1, calls Claude Haiku through AI Gateway and alerts the owner in Telegram. Code goes from the developer machine through GitHub Actions to Pages. Traces from local, CI and prod will go to Langfuse and LangSmith.",
+  "boxes": [
+    {
+      "id": "visitor",
+      "title": "Visitor’s browser",
+      "ai": false,
+      "status": "live",
+      "items": [
+        { "text": "Astro site, GSAP motion", "status": "live" },
+        { "text": "Chat widget", "status": "planned" }
+      ]
+    },
+    {
+      "id": "dev",
+      "title": "Developer machine",
+      "ai": false,
+      "status": "live",
+      "items": [
+        { "text": "Claude Code (Opus)", "status": "live" },
+        { "text": "Hooks: gitleaks, lint, format", "status": "live" },
+        { "text": "Skills and subagents", "status": "planned" },
+        { "text": "Ollama for local evals", "status": "planned" },
+        { "text": "OTel Collector → both trace backends", "status": "planned" }
+      ]
+    },
+    {
+      "id": "pages",
+      "title": "GitHub Pages",
+      "ai": false,
+      "status": "live",
+      "items": [
+        { "text": "Static HTML / CSS / JS", "status": "live" },
+        { "text": "resume.md → page + PDF", "status": "live" }
+      ]
+    },
+    {
+      "id": "actions",
+      "title": "GitHub Actions",
+      "ai": false,
+      "status": "live",
+      "items": [
+        {
+          "text": "Build, Playwright, screenshots, Lighthouse",
+          "status": "live"
+        },
+        { "text": "Deploy to Pages", "status": "live" },
+        { "text": "AI review — Claude Code on Pro", "status": "planned" },
+        {
+          "text": "Evals — promptfoo on PR, DeepEval nightly",
+          "status": "planned"
+        },
+        { "text": "Deploy the Worker", "status": "planned" }
+      ]
+    },
+    {
+      "id": "worker",
+      "title": "Worker /api/chat",
+      "ai": false,
+      "status": "planned",
+      "items": [
+        { "text": "Consent → Turnstile → signed session", "status": "planned" },
+        { "text": "Rate limits + atomic budget reserve", "status": "planned" },
+        { "text": "Prompt = resume.md + project notes", "status": "planned" },
+        { "text": "Cron: hourly checks, 30-day cleanup", "status": "planned" }
+      ]
+    },
+    {
+      "id": "gateway",
+      "title": "AI Gateway",
+      "ai": true,
+      "status": "planned",
+      "items": [{ "text": "Policies (spend cap), logs", "status": "planned" }]
+    },
+    {
+      "id": "d1",
+      "title": "D1 · SQLite",
+      "ai": false,
+      "status": "planned",
+      "items": [
+        { "text": "Budget reserve, sessions, 👍 / 👎", "status": "planned" },
+        { "text": "Chats + IP hashes, 30-day TTL", "status": "planned" },
+        { "text": "Alert dedup, kill switch", "status": "planned" }
+      ]
+    },
+    {
+      "id": "anthropic",
+      "title": "Anthropic API",
+      "ai": true,
+      "status": "planned",
+      "items": [
+        { "text": "Chat workspace — Haiku, monthly cap", "status": "planned" },
+        { "text": "Evals workspace — its own cap", "status": "planned" },
+        { "text": "Spend alerts by email", "status": "planned" }
+      ]
+    },
+    {
+      "id": "telegram",
+      "title": "Telegram · alerts",
+      "ai": false,
+      "status": "planned",
+      "items": [
+        { "text": "Budget, error and abuse spikes", "status": "planned" },
+        { "text": "Aggregates only, no chat text", "status": "planned" }
+      ]
+    },
+    {
+      "id": "observability",
+      "title": "Observability",
+      "ai": false,
+      "status": "planned",
+      "items": [
+        { "text": "Langfuse + LangSmith (cloud)", "status": "planned" },
+        { "text": "Labels: local · ci · prod", "status": "planned" },
+        {
+          "text": "Tokens, cost, latency — no message text",
+          "status": "planned"
+        }
+      ]
+    }
+  ],
+  "links": [
+    { "from": "visitor", "to": "pages", "label": "HTTPS" },
+    { "from": "visitor", "to": "worker", "label": "POST /api/chat" },
+    { "from": "dev", "to": "actions", "label": "push" },
+    { "from": "actions", "to": "pages", "label": "deploy" },
+    { "from": "worker", "to": "gateway", "label": "" },
+    { "from": "worker", "to": "d1", "label": "" },
+    { "from": "gateway", "to": "anthropic", "label": "Haiku" },
+    { "from": "worker", "to": "telegram", "label": "alerts" },
+    { "from": "worker", "to": "observability", "label": "prod", "trace": true },
+    {
+      "from": "dev",
+      "to": "observability",
+      "label": "traces · local and ci",
+      "trace": true
+    }
+  ],
+  "flows": [
+    {
+      "title": "Runtime — a visitor asks a question",
+      "steps": [
+        { "box": "visitor" },
+        { "box": "worker", "arrow": "POST /api/chat + Turnstile token" },
+        { "box": "d1", "arrow": "counters and sessions" },
+        { "box": "gateway", "arrow": "model call" },
+        { "box": "anthropic", "arrow": "Claude Haiku" },
+        { "box": "observability", "arrow": "prod traces" },
+        { "box": "telegram", "arrow": "Worker: anomalies → owner" }
+      ]
+    },
+    {
+      "title": "Delivery — how a change goes live",
+      "steps": [
+        { "box": "dev" },
+        { "box": "actions", "arrow": "push" },
+        { "box": "pages", "arrow": "deploy after green CI" }
+      ]
+    }
+  ]
+}

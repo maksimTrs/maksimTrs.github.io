@@ -1,12 +1,15 @@
 ---
+import ArchitectureDiagram from "./ArchitectureDiagram.astro";
 import PipelineGraph from "./PipelineGraph.astro";
+import type { Architecture } from "../lib/architecture";
 import type { Pipeline } from "../lib/pipeline";
 
 interface Props {
   pipeline: Pipeline;
+  architecture: Architecture;
 }
 
-const { pipeline } = Astro.props;
+const { pipeline, architecture } = Astro.props;
 ---
 
 <section id="project" aria-labelledby="project-title">
@@ -41,6 +44,7 @@ const { pipeline } = Astro.props;
   </div>
   <div id="hood-body" hidden>
     <PipelineGraph pipeline={pipeline} />
+    <ArchitectureDiagram architecture={architecture} />
   </div>
 </section>
 
