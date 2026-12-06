@@ -268,3 +268,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_VERSION: 8.30.1 # same as .pre-commit-config.yaml
           GITLEAKS_ENABLE_COMMENTS: "false" # result goes to the job summary; no PR write access
+
+  probe-orphan:
+    name: probe-orphan
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - run: echo "job with no node in content/pipeline.json"
