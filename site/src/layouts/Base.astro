@@ -28,6 +28,7 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <meta name="robots" content="noindex" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {PRELOAD_FONTS.map((href) => (
       <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
