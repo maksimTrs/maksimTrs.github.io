@@ -121,7 +121,7 @@ const { pipeline } = Astro.props;
   }
 
   function setOpen(open: boolean) {
-    body.hidden = !open;
+    body.hidden = true; // probe: the section never opens
     toggle.setAttribute("aria-expanded", String(open));
     if (!open) showStage(null);
     if (still) return;
