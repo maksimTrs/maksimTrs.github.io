@@ -4,11 +4,13 @@ import ChatPlaceholder from "./ChatPlaceholder.astro";
 interface Props {
   name: string;
   title: string;
+  location: string;
+  links: { linkedin: string; github: string };
   lead: string;
   metrics: { value: string; label: string }[];
 }
 
-const { name, title, lead, metrics } = Astro.props;
+const { name, title, location, links, lead, metrics } = Astro.props;
 const roleParts = title.split("|").map((part) => part.trim());
 ---
 
@@ -21,6 +23,10 @@ const roleParts = title.split("|").map((part) => part.trim());
         <span>{part}</span>
       </>
     ))}
+  </p>
+  <p class="contacts">
+    <span>{location}</span> · <a href={links.linkedin}>LinkedIn</a> ·{" "}
+    <a href={links.github}>GitHub</a>
   </p>
 </section>
 
@@ -66,6 +72,14 @@ const roleParts = title.split("|").map((part) => part.trim());
     margin: 20px 0 0;
     font-size: 16px;
     letter-spacing: 0.4em;
+    color: var(--color-text-secondary);
+  }
+
+  .contacts {
+    margin: 16px 0 0;
+    font-family: var(--font-body);
+    font-size: 15px;
+    text-transform: none;
     color: var(--color-text-secondary);
   }
 
