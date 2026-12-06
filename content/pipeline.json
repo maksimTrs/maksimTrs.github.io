@@ -1,0 +1,224 @@
+{
+  "nodes": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "sub": "local agent",
+      "ai": false,
+      "status": "live",
+      "runsOn": "local",
+      "jobs": [],
+      "title": "Claude Code — the local agent",
+      "what": "Plans and writes the code of this site. Every step is a task with its own check, closed only when the check is green.",
+      "runs": [
+        { "text": "Developer machine", "status": "live" },
+        { "text": "Opus for planning and code", "status": "live" },
+        { "text": "Project skills and subagents", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Plan → tasks → a check per task", "status": "live" },
+        { "text": "Subagents get only the tools they need", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Pro subscription — no per-token bill", "status": "live" },
+        { "text": "5-hour and weekly limits are a hard stop", "status": "live" }
+      ]
+    },
+    {
+      "id": "hooks",
+      "label": "Hooks",
+      "sub": "seconds, before push",
+      "ai": false,
+      "status": "live",
+      "runsOn": "local",
+      "jobs": [],
+      "title": "Hooks — fail fast on the laptop",
+      "what": "Claude Code hooks and a git pre-commit hook stop a bad change before it leaves the machine.",
+      "runs": [
+        { "text": "Claude Code PreToolUse / PostToolUse", "status": "live" },
+        { "text": "git pre-commit", "status": "live" }
+      ],
+      "checks": [
+        { "text": "gitleaks — no secrets in commits", "status": "live" },
+        { "text": "Lint and format: Ruff, ESLint, Prettier", "status": "live" },
+        { "text": "The agent can't read secrets or edit linter configs", "status": "live" },
+        { "text": "Type checks and unit tests for changed files", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Runs in seconds", "status": "live" },
+        { "text": "Free — no API calls", "status": "live" }
+      ]
+    },
+    {
+      "id": "ci",
+      "label": "CI",
+      "sub": "GitHub Actions",
+      "ai": false,
+      "status": "live",
+      "runsOn": "ci",
+      "jobs": [
+        "ci.yml:lint",
+        "ci.yml:test",
+        "ci.yml:site",
+        "ci.yml:e2e",
+        "ci.yml:lighthouse",
+        "ci.yml:lighthouse-comment",
+        "ci.yml:gitleaks"
+      ],
+      "title": "CI — deterministic checks",
+      "what": "Every pull request builds the site and runs the same checks in a clean environment. A red check blocks the merge.",
+      "runs": [
+        { "text": "GitHub Actions", "status": "live" },
+        { "text": "Playwright Docker image for screenshot baselines", "status": "live" }
+      ],
+      "checks": [
+        { "text": "Lint, format, types and unit tests", "status": "live" },
+        { "text": "Playwright end-to-end and accessibility (axe) tests", "status": "live" },
+        { "text": "Screenshot tests against baselines in git", "status": "live" },
+        { "text": "Lighthouse: every category at 90 or above", "status": "live" },
+        { "text": "Secret scanning of every commit", "status": "live" },
+        { "text": "This graph matches the real workflow jobs", "status": "live" },
+        { "text": "Worker unit tests", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Free for a public repo", "status": "live" },
+        { "text": "Timeouts and concurrency on every job", "status": "live" }
+      ]
+    },
+    {
+      "id": "ai-review",
+      "label": "AI review",
+      "sub": "Claude Code Action",
+      "ai": true,
+      "status": "planned",
+      "runsOn": "ci",
+      "jobs": [],
+      "title": "AI review — a second pair of eyes",
+      "what": "Claude Code reviews pull requests in CI. Only the maintainer can trigger it, so a stranger’s PR cannot spend the budget.",
+      "runs": [
+        { "text": "Claude Code GitHub Action", "status": "planned" },
+        { "text": "Sonnet", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Bugs, security, plan compliance", "status": "planned" },
+        { "text": "Maintainer-only triggers, no pull_request_target", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Pro subscription, no API key", "status": "planned" },
+        { "text": "Turn limit and timeout per run", "status": "planned" }
+      ]
+    },
+    {
+      "id": "evals",
+      "label": "Evals",
+      "sub": "is the chat honest?",
+      "ai": true,
+      "status": "planned",
+      "runsOn": "ci",
+      "jobs": [],
+      "title": "Evals — testing the AI chat",
+      "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
+      "runs": [
+        { "text": "promptfoo on labelled PRs", "status": "planned" },
+        { "text": "DeepEval nightly", "status": "planned" },
+        { "text": "Ollama for local runs", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Groundedness — facts only from the CV", "status": "planned" },
+        { "text": "Answer language (deterministic detector)", "status": "planned" },
+        { "text": "Off-topic refusal, prompt-injection red team", "status": "planned" },
+        { "text": "👍 / 👎 from real chats become new cases", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Separate API workspace with its own monthly cap", "status": "planned" }
+      ]
+    },
+    {
+      "id": "deploy",
+      "label": "Deploy",
+      "sub": "Pages + Worker",
+      "ai": false,
+      "status": "live",
+      "runsOn": "ci",
+      "jobs": ["deploy.yml:build", "deploy.yml:deploy"],
+      "title": "Deploy — two targets",
+      "what": "The static site goes to GitHub Pages; the chat backend goes to Cloudflare with wrangler from a protected environment.",
+      "runs": [
+        { "text": "GitHub Pages", "status": "live" },
+        { "text": "wrangler deploy · environment “production”", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Only from main, only after green CI", "status": "live" },
+        { "text": "The CV PDF is printed from the page at build time", "status": "live" },
+        { "text": "Infrastructure described in wrangler.jsonc", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Free plans: over the limit means errors, never a bill", "status": "live" }
+      ]
+    },
+    {
+      "id": "chat-api",
+      "label": "Chat API",
+      "sub": "Cloudflare Worker",
+      "ai": true,
+      "status": "planned",
+      "runsOn": "cloud",
+      "jobs": [],
+      "title": "Chat API — the guarded door",
+      "what": "The chat at the top of this page. Every message passes bot protection and limits before it reaches the model.",
+      "runs": [
+        { "text": "Cloudflare Worker + D1", "status": "planned" },
+        { "text": "AI Gateway → Claude Haiku", "status": "planned" },
+        { "text": "Budget used up → the chat pauses until tomorrow", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Consent click → Turnstile → signed session token", "status": "planned" },
+        { "text": "Rate limits per session and per visitor", "status": "planned" },
+        { "text": "Budget reserved atomically before every call", "status": "planned" },
+        { "text": "Answers only from the CV, 2–5 sentences", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Daily and monthly hard caps on spend", "status": "planned" },
+        { "text": "Kill switch: one command pauses the chat", "status": "planned" },
+        { "text": "Chats kept 30 days, deletable any time", "status": "planned" }
+      ]
+    },
+    {
+      "id": "observability",
+      "label": "Observability",
+      "sub": "traces & cost",
+      "ai": false,
+      "status": "planned",
+      "runsOn": "cloud",
+      "jobs": [],
+      "title": "Observability — every call is visible",
+      "what": "Each model call becomes a trace with tokens, cost and latency, labelled by where it ran. Anomalies reach the owner in minutes.",
+      "runs": [
+        { "text": "OpenTelemetry", "status": "planned" },
+        { "text": "Langfuse Cloud + LangSmith Cloud", "status": "planned" },
+        { "text": "Telegram bot (alerts)", "status": "planned" }
+      ],
+      "checks": [
+        { "text": "Labels: local · ci · prod", "status": "planned" },
+        { "text": "Cost per run and per day", "status": "planned" },
+        { "text": "Prod traces carry no message text", "status": "planned" },
+        { "text": "Budget and abuse spikes → Telegram in minutes", "status": "planned" }
+      ],
+      "limits": [
+        { "text": "Free tiers of both tools", "status": "planned" },
+        { "text": "Alerts are deduplicated — an attack is not a message flood", "status": "planned" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "claude-code", "to": "hooks" },
+    { "from": "hooks", "to": "ci" },
+    { "from": "ci", "to": "ai-review" },
+    { "from": "ai-review", "to": "deploy" },
+    { "from": "deploy", "to": "chat-api" },
+    { "from": "ci", "to": "evals" },
+    { "from": "evals", "to": "deploy" },
+    { "from": "chat-api", "to": "observability" },
+    { "from": "observability", "to": "evals", "feedback": true }
+  ]
+}
