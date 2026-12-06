@@ -72,6 +72,37 @@ describe("pipelineSchema rules", () => {
     return result.success ? [] : result.error.issues.map((i) => i.message);
   };
 
+  it("rejects a live node fed only by planned ones", () => {
+    const planned = node({
+      id: "review",
+      status: "planned",
+      jobs: [],
+      runs: [{ text: "x", status: "planned" }],
+      checks: [],
+      limits: [],
+    });
+    const deploy = node({ id: "deploy", jobs: ["deploy.yml:deploy"] });
+    expect(
+      issues(
+        [node({}), planned, deploy],
+        [
+          { from: "ci", to: "review" },
+          { from: "review", to: "deploy" },
+        ],
+      ),
+    ).toContain("deploy: a live node has a live input");
+    expect(
+      issues(
+        [node({}), planned, deploy],
+        [
+          { from: "ci", to: "review" },
+          { from: "review", to: "deploy" },
+          { from: "ci", to: "deploy" },
+        ],
+      ),
+    ).toEqual([]);
+  });
+
   it("accepts a consistent node", () => {
     expect(issues([node({})])).toEqual([]);
   });

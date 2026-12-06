@@ -57,6 +57,15 @@ export const pipelineSchema = z
       if (!ids.has(e.from) || !ids.has(e.to))
         fail(`edge ${e.from} → ${e.to}: unknown node`);
     }
+    // A live stage is fed by something that runs today, or the pulses would stop short of it.
+    const live = new Set(
+      nodes.filter((n) => n.status === "live").map((n) => n.id),
+    );
+    for (const id of live) {
+      const inputs = edges.filter((e) => e.to === id && !e.feedback);
+      if (inputs.length && !inputs.some((e) => live.has(e.from)))
+        fail(`${id}: a live node has a live input`);
+    }
   });
 
 export type Pipeline = z.infer<typeof pipelineSchema>;

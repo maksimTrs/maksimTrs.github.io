@@ -213,6 +213,7 @@
   "edges": [
     { "from": "claude-code", "to": "hooks" },
     { "from": "hooks", "to": "ci" },
+    { "from": "ci", "to": "deploy" },
     { "from": "ci", "to": "ai-review" },
     { "from": "ai-review", "to": "deploy" },
     { "from": "deploy", "to": "chat-api" },
