@@ -19,7 +19,12 @@ export default defineConfig({
         ["list"],
         ["html", { open: "never", outputFolder: "playwright-report" }],
       ],
+  expect: {
+    // Lossless WebP: compared pixel by pixel like PNG, smaller files in git.
+    toHaveScreenshot: { type: "webp" },
+  },
   use: {
+    reducedMotion: "reduce",
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

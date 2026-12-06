@@ -5,6 +5,13 @@ import "@fontsource/montserrat/500.css";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/global.css";
+// Above-the-fold faces: fetched with the HTML instead of after the CSS, so the masthead
+// does not reflow when they swap in (Lighthouse CLS).
+import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import montserrat300 from "@fontsource/montserrat/files/montserrat-latin-300-normal.woff2?url";
+import montserrat400 from "@fontsource/montserrat/files/montserrat-latin-400-normal.woff2?url";
+
+const PRELOAD_FONTS = [montserrat300, montserrat400, inter];
 
 interface Props {
   title: string;
@@ -21,6 +28,10 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {PRELOAD_FONTS.map((href) => (
+      <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+    ))}
   </head>
   <body>
     <slot />

@@ -33,3 +33,5 @@ ci-logs/
 # Playwright
 site/playwright-report/
 site/test-results/
+site/lighthouse-report/
+site/.lighthouseci/
