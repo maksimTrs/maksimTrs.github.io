@@ -5,6 +5,17 @@ location: Yerevan, Armenia
 links:
   linkedin: https://www.linkedin.com/in/maksim-trsv/
   github: https://github.com/maksimTrs
+# Site hero (editorial; the CV body below stays the source for everything else)
+lead: >-
+  I build AI tooling that takes routine work off QA and development teams — at JetBrains,
+  a Claude Code framework that writes test scenarios, checks UI and keeps tests up to date.
+metrics:
+  - value: "~70%"
+    label: less time to generate test scenarios
+  - value: "+10–40%"
+    label: unit test coverage
+  - value: "10+"
+    label: years in QA
 ---
 
 # Maksim Tarasov

@@ -1,0 +1,48 @@
+---
+interface Props {
+  name: string;
+  location: string;
+  links: { linkedin: string; github: string };
+}
+
+const { name, location, links } = Astro.props;
+---
+
+<footer>
+  <div class="inner">
+    <span>
+      {name} · {location}
+    </span>
+    <span class="links">
+      <a href={links.linkedin}>LinkedIn</a>
+      <a href={links.github}>GitHub</a>
+    </span>
+  </div>
+</footer>
+
+<style>
+  footer {
+    border-top: 1px solid var(--color-text);
+  }
+
+  .inner {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 24px var(--page-gutter);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+  }
+
+  .links {
+    display: flex;
+    gap: 20px;
+  }
+
+  a {
+    color: var(--color-text-secondary);
+  }
+</style>

@@ -1,0 +1,142 @@
+---
+import ChatPlaceholder from "./ChatPlaceholder.astro";
+
+interface Props {
+  name: string;
+  title: string;
+  lead: string;
+  metrics: { value: string; label: string }[];
+}
+
+const { name, title, lead, metrics } = Astro.props;
+const roleParts = title.split("|").map((part) => part.trim());
+---
+
+<section class="masthead" aria-labelledby="name">
+  <h1 id="name">{name}</h1>
+  <p class="role">
+    {roleParts.map((part, i) => (
+      <>
+        {i > 0 && " · "}
+        <span>{part}</span>
+      </>
+    ))}
+  </p>
+</section>
+
+<section class="hero" aria-label="Profile">
+  <div class="intro">
+    <p class="lead">{lead}</p>
+    <dl class="metrics">
+      {metrics.map((metric) => (
+        <div>
+          <dt>{metric.value}</dt>
+          <dd>{metric.label}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+  <ChatPlaceholder />
+</section>
+
+<style>
+  .masthead {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 72px var(--page-gutter) 48px;
+    text-align: center;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-weight: 300;
+    font-size: 64px;
+    letter-spacing: 0.32em;
+    line-height: 1.2;
+  }
+
+  .role span,
+  dt {
+    white-space: nowrap; /* break between parts, never inside "AI-Driven" or "+10–40%" */
+  }
+
+  .role {
+    margin: 20px 0 0;
+    font-size: 16px;
+    letter-spacing: 0.4em;
+    color: var(--color-text-secondary);
+  }
+
+  .hero {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 0 var(--page-gutter) 72px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: stretch;
+  }
+
+  .intro {
+    flex: 999 1 520px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .lead {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.5;
+  }
+
+  .metrics {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 24px;
+  }
+
+  dt {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 40px;
+  }
+
+  dd {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+  }
+
+  @media (max-width: 640px) {
+    .masthead {
+      padding-top: 48px;
+    }
+
+    h1 {
+      font-size: 26px;
+      letter-spacing: 0.16em;
+    }
+
+    .role {
+      font-size: 13px;
+      letter-spacing: 0.2em;
+    }
+
+    .lead {
+      font-size: 19px;
+    }
+
+    .metrics {
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    }
+
+    dt {
+      font-size: 30px;
+    }
+  }
+</style>
