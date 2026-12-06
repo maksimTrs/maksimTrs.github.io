@@ -12,7 +12,15 @@ import sys
 from pathlib import PureWindowsPath
 
 ENV_TEMPLATE = ".env.example"
-LINTER_CONFIGS = frozenset({"ruff.toml", ".pre-commit-config.yaml", ".gitleaks.toml"})
+LINTER_CONFIGS = frozenset(
+    {
+        "ruff.toml",
+        ".pre-commit-config.yaml",
+        ".gitleaks.toml",
+        "eslint.config.js",
+        ".prettierrc.json",
+    }
+)
 FILE_TOOLS = frozenset({"Read", "Write", "Edit", "NotebookEdit"})
 EDIT_TOOLS = frozenset({"Write", "Edit", "NotebookEdit"})
 SHELL_TOOLS = frozenset({"Bash", "PowerShell"})

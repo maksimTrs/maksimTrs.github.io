@@ -1,0 +1,28 @@
+/* Design tokens: design/mockups/README.md (approved 2026-12-06). */
+:root {
+  --color-bg: #ffffff;
+  --color-text: #15171a;
+  --color-text-secondary: #5b6470;
+  --color-text-muted: #3a4048;
+  --color-line: #c4c9d0;
+  --color-line-soft: #e3e6ea;
+  --color-accent: #1f4fd8;
+
+  --font-display: "Montserrat", system-ui, sans-serif;
+  --font-body: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}

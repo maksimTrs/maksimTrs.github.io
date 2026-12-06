@@ -23,3 +23,8 @@ __pycache__/
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+
+# Site (Astro)
+node_modules/
+site/dist/
+site/.astro/
