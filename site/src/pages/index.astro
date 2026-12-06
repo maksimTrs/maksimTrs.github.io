@@ -4,7 +4,6 @@ import Experience from "../components/Experience.astro";
 import Hero from "../components/Hero.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
-import Skills from "../components/Skills.astro";
 import { loadResume } from "../lib/content";
 
 const resume = await loadResume();
@@ -20,7 +19,6 @@ const resume = await loadResume();
       metrics={resume.metrics}
     />
     <Experience roles={resume.experience} />
-    <Skills skills={resume.skills} />
   </main>
   <SiteFooter
     name={resume.name}
