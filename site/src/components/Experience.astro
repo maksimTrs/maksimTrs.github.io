@@ -1,0 +1,81 @@
+---
+import { earlierSummary, type Role } from "../lib/resume";
+
+interface Props {
+  roles: Role[];
+}
+
+// The latest roles in full; the rest folds into one line (the full list is in the CV).
+const SHOWN = 2;
+const { roles } = Astro.props;
+const shown = roles.slice(0, SHOWN);
+const earlier =
+  roles.length > SHOWN ? earlierSummary(roles.slice(SHOWN)) : undefined;
+---
+
+<section id="experience" class="block" aria-labelledby="experience-title">
+  <h2 id="experience-title">Experience</h2>
+  <div class="roles">
+    {shown.map((role) => (
+      <article>
+        <h3>{role.title}</h3>
+        <p class="meta">
+          {role.company} | {role.period} | {role.location}
+        </p>
+        {role.bullets.length > 0 ? (
+          <ul>
+            {role.bullets.map((bullet) => (
+              <li>{bullet}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>{role.text}</p>
+        )}
+      </article>
+    ))}
+    {earlier && (
+      <p class="earlier">
+        Earlier: {earlier.companies.join(", ")} ({earlier.years}).
+      </p>
+    )}
+  </div>
+</section>
+
+<style>
+  .roles {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .meta {
+    margin: 4px 0 10px;
+    font-style: italic;
+    color: var(--color-text-secondary);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+    line-height: 1.7;
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.7;
+  }
+
+  .earlier {
+    color: var(--color-text-secondary);
+  }
+</style>

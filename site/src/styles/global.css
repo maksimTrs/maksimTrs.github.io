@@ -26,3 +26,37 @@ body {
   font-family: var(--font-body);
   line-height: 1.5;
 }
+
+:root {
+  --page-width: 1200px;
+  --page-gutter: 32px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-gutter: 20px;
+  }
+}
+
+/* Two-column resume block: title on the left, content on the right; stacks on narrow screens. */
+.block {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 40px var(--page-gutter);
+  border-top: 1px solid var(--color-text);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+
+.block > h2 {
+  flex: 1 1 220px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 30px;
+}
+
+a {
+  color: var(--color-accent);
+}
