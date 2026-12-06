@@ -17,6 +17,21 @@ test("home page", async ({ page }) => {
   await expect(page).toHaveScreenshot("home.webp", { fullPage: true });
 });
 
+// ?freeze=1: the GSAP pulses rest mid-edge, so every frame is the same frame.
+test("Under the hood: graph and a stage's details", async ({ page }) => {
+  await open(page, "/?freeze=1");
+  const section = page.locator("#project");
+  await section
+    .getByRole("button", { name: /show the pipeline and architecture/i })
+    .click();
+  // The cursor stays where it clicked: park it so no node is in its hover state.
+  await page.mouse.move(0, 0);
+  await expect(section).toHaveScreenshot("hood-graph.webp");
+  await page.locator('[data-node="ci"]').click();
+  await page.mouse.move(0, 0);
+  await expect(section).toHaveScreenshot("hood-detail.webp");
+});
+
 test("CV page", async ({ page }) => {
   await open(page, "/cv/");
   await expect(page).toHaveScreenshot("cv.webp", { fullPage: true });

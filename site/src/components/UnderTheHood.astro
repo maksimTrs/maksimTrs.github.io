@@ -1,0 +1,402 @@
+---
+import PipelineGraph from "./PipelineGraph.astro";
+import type { Pipeline } from "../lib/pipeline";
+
+interface Props {
+  pipeline: Pipeline;
+}
+
+const { pipeline } = Astro.props;
+---
+
+<section id="project" aria-labelledby="project-title">
+  <div class="head">
+    <h2 id="project-title">Under the hood</h2>
+    <div class="intro">
+      <p>
+        This page is a working sample of what I do: an AI agent writes the code,
+        deterministic tests and AI evals check it, and every model call is
+        traced and costed.
+      </p>
+      <button
+        type="button"
+        class="toggle"
+        data-hood-toggle
+        aria-controls="hood-body"
+        aria-expanded="false"
+      >
+        <span class="show">
+          <span class="cta-node" aria-hidden="true"></span>
+          <span class="cta-text">Show the pipeline and architecture</span>
+          <span class="cta-line" aria-hidden="true"></span>
+          <span class="cta-arrow" aria-hidden="true">
+            ▾
+          </span>
+        </span>
+        <span class="hide">
+          Hide the details <span aria-hidden="true">▴</span>
+        </span>
+      </button>
+    </div>
+  </div>
+  <div id="hood-body" hidden>
+    <PipelineGraph pipeline={pipeline} />
+  </div>
+</section>
+
+<noscript>
+  <style>
+    /* Without JS nothing can open the section: show it whole, graph and every stage. */
+    #hood-body[hidden],
+    #hood-body [hidden] {
+      display: flex !important;
+    }
+    [data-hood-toggle],
+    #hood-body .btn {
+      display: none !important;
+    }
+  </style>
+</noscript>
+
+<script>
+  function must<T>(el: T | null, what: string): T {
+    if (!el) throw new Error(`Under the hood: ${what} not found`);
+    return el;
+  }
+
+  const section = must(document.getElementById("project"), "#project");
+  const body = must(document.getElementById("hood-body"), "#hood-body");
+  const toggle = must(
+    section.querySelector<HTMLButtonElement>("[data-hood-toggle]"),
+    "toggle",
+  );
+  const graph = must(body.querySelector<HTMLElement>("[data-graph]"), "graph");
+  const details = [...body.querySelectorAll<HTMLElement>("[data-detail]")];
+  const nodeButton = (id: string) =>
+    body.querySelector<HTMLButtonElement>(`[data-node="${id}"]`);
+
+  // ?freeze=1 (screenshot tests) and reduced motion: pulses rest mid-edge, GSAP never loads.
+  const still =
+    new URLSearchParams(location.search).get("freeze") === "1" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) document.documentElement.classList.add("freeze");
+
+  let pulses: Promise<{ pause(): void; resume(): void }> | undefined;
+
+  async function startPulses() {
+    const { gsap } = await import("gsap");
+    const PERIOD = 7; // seconds per edge, as in the mockup
+    const tl = gsap.timeline();
+    section.querySelectorAll<HTMLElement>(".pulse").forEach((el, k) => {
+      const edge = gsap
+        .timeline({ repeat: -1 })
+        .fromTo(
+          el,
+          { "--t": 0 },
+          { "--t": 1, duration: PERIOD, ease: "sine.inOut" },
+          0,
+        )
+        .to(
+          el,
+          {
+            keyframes: { opacity: [0.15, 0.75, 0.15], easeEach: "sine.inOut" },
+            duration: PERIOD,
+            ease: "none",
+          },
+          0,
+        );
+      // Spread the pulses so they never travel in step.
+      edge.time((k * 0.29 * PERIOD) % PERIOD);
+      tl.add(edge, 0);
+    });
+    // Not the timeline itself: a GSAP timeline is a thenable that settles only when it
+    // completes, and these repeat forever, so awaiting it would hang.
+    return { pause: () => tl.pause(), resume: () => tl.resume() };
+  }
+
+  function showStage(id: string | null) {
+    graph.hidden = id !== null;
+    for (const d of details) d.hidden = d.dataset.detail !== id;
+    if (id) body.querySelector<HTMLElement>(`#stage-${id}`)?.focus();
+  }
+
+  function setOpen(open: boolean) {
+    body.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (!open) showStage(null);
+    if (still) return;
+    if (open) {
+      const started = (pulses ??= startPulses());
+      void started.then((tl) => tl.resume());
+    } else {
+      void pulses?.then((tl) => tl.pause());
+    }
+  }
+
+  toggle.addEventListener("click", () => setOpen(Boolean(body.hidden)));
+  // Menu link: a plain anchor that still scrolls without JS; here it also opens the section.
+  for (const link of document.querySelectorAll('a[href="#project"]')) {
+    link.addEventListener("click", () => setOpen(true));
+  }
+  if (location.hash === "#project") setOpen(true);
+
+  body.addEventListener("click", (event) => {
+    const target = (event.target as Element).closest<HTMLElement>(
+      "[data-node], [data-go], [data-back]",
+    );
+    if (!target) return;
+    const { node, go, back } = target.dataset;
+    const stage = node ?? go;
+    if (stage) showStage(stage);
+    if (back) {
+      showStage(null);
+      nodeButton(back)?.focus();
+    }
+  });
+</script>
+
+<style>
+  #project {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 40px var(--page-gutter) 72px;
+    border-top: 1px solid var(--color-text);
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    scroll-margin-top: 16px;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+  }
+
+  h2 {
+    flex: 1 1 220px;
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 30px;
+  }
+
+  .intro {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .intro p {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  #hood-body {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    animation: hood-in 0.5s ease-out both;
+  }
+
+  #hood-body[hidden] {
+    display: none;
+  }
+
+  .toggle {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: 500 13px var(--font-display);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  .toggle[aria-expanded="true"] .show,
+  .toggle[aria-expanded="false"] .hide {
+    display: none;
+  }
+
+  /* Closed: the animated call to action — a graph node, shimmering caps, a pulse on an edge. */
+  .show {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border: 1px solid var(--color-accent);
+    letter-spacing: 0.2em;
+  }
+
+  .toggle:hover .show {
+    background: #f3f6fd;
+  }
+
+  .cta-node {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-accent);
+    background: var(--color-bg);
+    transition: background-color 0.3s;
+  }
+
+  .toggle:hover .cta-node,
+  .toggle:focus-visible .cta-node {
+    background: var(--color-accent);
+  }
+
+  .cta-text {
+    background: linear-gradient(
+      90deg,
+      var(--color-text) 0%,
+      var(--color-text) 42%,
+      var(--color-accent) 50%,
+      var(--color-text) 58%,
+      var(--color-text) 100%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: shine 4.5s linear infinite;
+  }
+
+  .toggle:hover .cta-text {
+    animation: none;
+    background: none;
+    color: var(--color-accent);
+  }
+
+  .cta-line {
+    position: relative;
+    width: 64px;
+    height: 6px;
+  }
+
+  .cta-line::before {
+    content: "";
+    position: absolute;
+    inset: 3px 0 auto;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  .cta-line::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    animation: pulse 4.5s ease-in-out infinite;
+  }
+
+  .cta-arrow {
+    color: var(--color-accent);
+  }
+
+  /* Open: a quiet button. */
+  .hide {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--color-text);
+  }
+
+  .toggle:hover .hide {
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+
+  @keyframes shine {
+    from {
+      background-position: 100% 0;
+    }
+
+    to {
+      background-position: -150% 0;
+    }
+  }
+
+  @keyframes pulse {
+    0% {
+      left: 0;
+      opacity: 0;
+    }
+
+    15%,
+    85% {
+      opacity: 1;
+    }
+
+    100% {
+      left: 59px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes hood-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #hood-body {
+      animation: none;
+    }
+
+    .cta-text {
+      animation: none;
+      background: none;
+      color: var(--color-accent);
+    }
+
+    .cta-line::after {
+      animation: none;
+      left: 29px;
+      opacity: 1;
+    }
+  }
+
+  :global(.freeze) .cta-text {
+    animation: none;
+    background: none;
+    color: var(--color-accent);
+  }
+
+  :global(.freeze) .cta-line::after {
+    animation: none;
+    left: 29px;
+    opacity: 1;
+  }
+
+  :global(.freeze) #hood-body {
+    animation: none;
+  }
+</style>
