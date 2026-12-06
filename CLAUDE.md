@@ -1,0 +1,26 @@
+# ai-factory
+
+Portfolio site with an AI chat about the owner's resume, plus the full AI harness around it
+(local hooks → CI → evals → observability).
+
+## Where things are
+
+- `PLAN.md`, `TASKS.md`, `docs/alerting.md`, `design/` — local only (git-ignored): strategy,
+  step log, alerting runbook, mockups. Read `PLAN.md` section 0 before starting a step.
+- `content/resume.md` — resume source for the site and the chat. Public: no email, phone,
+  date of birth.
+- `.claude/hooks/` — Claude Code hooks (Python, stdlib only), tests in `tests/hooks/`.
+
+## Commands
+
+- Tests: `uv run pytest --cache-clear`
+- All pre-commit checks: `uv run pre-commit run --all-files`
+- Lint / format Python: `uv run ruff check --fix .` / `uv run ruff format .`
+
+## Rules
+
+- Never read or write `.env*` (except `.env.example`); a hook blocks it.
+- Never edit linter configs (`ruff.toml`, `.pre-commit-config.yaml`, `.gitleaks.toml`) to make
+  a check pass; fix the code. A hook blocks it — ask the user if the config really must change.
+- Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `ci:`).
+- The repo will be public: no personal data, secrets or budget/alert thresholds in tracked files.

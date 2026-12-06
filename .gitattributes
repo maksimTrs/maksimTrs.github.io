@@ -1,0 +1,5 @@
+# LF everywhere: identical files on Windows and in Linux CI
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

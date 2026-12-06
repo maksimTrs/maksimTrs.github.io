@@ -1,0 +1,16 @@
+# Lint + format config for all Python in the repo.
+# Kept out of pyproject.toml so the Claude Code hook can forbid editing it
+# without also forbidding dependency changes.
+target-version = "py313"
+line-length = 100
+
+[lint]
+select = [
+  "E", "W",  # pycodestyle
+  "F",       # pyflakes
+  "I",       # isort
+  "B",       # bugbear
+  "UP",      # pyupgrade
+  "SIM",     # simplify
+  "RUF",     # ruff-specific
+]
