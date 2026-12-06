@@ -1,5 +1,6 @@
 ---
 import ChatPlaceholder from "./ChatPlaceholder.astro";
+import type { Pipeline } from "../lib/pipeline";
 
 interface Props {
   name: string;
@@ -8,9 +9,18 @@ interface Props {
   links: { linkedin: string; github: string };
   lead: string;
   metrics: { value: string; label: string }[];
+  pipeline: Pipeline;
 }
 
-const { name, title, location, links, lead, metrics } = Astro.props;
+const { name, title, location, links, lead, metrics, pipeline } = Astro.props;
+
+// The mini pipeline: the delivery chain of the graph, one pill per stage.
+const MINI = ["claude-code", "hooks", "ci", "ai-review", "evals", "deploy"];
+const stages = MINI.map((id) => {
+  const node = pipeline.nodes.find((n) => n.id === id);
+  if (!node) throw new Error(`Hero: no node "${id}" in pipeline.json`);
+  return node;
+});
 const roleParts = title.split("|").map((part) => part.trim());
 ---
 
@@ -33,6 +43,32 @@ const roleParts = title.split("|").map((part) => part.trim());
 <section class="hero" aria-label="Profile">
   <div class="intro">
     <p class="lead">{lead}</p>
+    <div class="hood">
+      <!-- A plain link that scrolls without JS; UnderTheHood's script also opens the section. -->
+      <a class="cta hood-link" href="#project">
+        <span class="cta-node" aria-hidden="true"></span>
+        <span class="cta-text">Under the hood · how this site is built</span>
+        <span class="cta-line" aria-hidden="true"></span>
+        <span class="cta-arrow" aria-hidden="true">
+          ↓
+        </span>
+      </a>
+      <ol class="mini" aria-label="How a change ships">
+        {stages.map((n) => (
+          <li class:list={{ ai: n.ai, planned: n.status === "planned" }}>
+            <span class="pill">
+              {n.label}
+              {n.status === "planned" && (
+                <>
+                  {" "}
+                  <span class="visually-hidden">planned</span>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
     <dl class="metrics">
       {metrics.map((metric) => (
         <div>
@@ -107,6 +143,91 @@ const roleParts = title.split("|").map((part) => part.trim());
     line-height: 1.5;
   }
 
+  .hood {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hood-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-bottom: 4px;
+    color: var(--color-text);
+    font: 500 13px var(--font-display);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .hood-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  /* Pills joined by short rules, wrapping and centred, between two hairlines. */
+  .mini {
+    align-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 12px 0;
+    min-height: 160px;
+    margin: 0;
+    padding: 16px;
+    box-sizing: border-box;
+    border-block: 1px solid var(--color-text);
+    list-style: none;
+    font: 13px var(--font-mono);
+  }
+
+  .mini li {
+    display: flex;
+    align-items: center;
+  }
+
+  /* The rule trails its pill: on a wrapped row it ends the line instead of opening one. */
+  .mini li:not(:last-child)::after {
+    content: "";
+    width: 24px;
+    margin: 0 6px;
+    border-top: 1px solid #8a929c;
+  }
+
+  .pill {
+    padding: 8px 12px;
+    border: 1px solid var(--color-text);
+    border-radius: 999px;
+  }
+
+  /* Same code as the graph and the diagram: blue = AI, dashed = planned, not built yet. */
+  .ai .pill {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .planned .pill {
+    border-style: dashed;
+  }
+
+  .planned:not(.ai) .pill {
+    border-color: var(--color-text-secondary);
+    color: var(--color-text-secondary);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .metrics {
     margin: 0;
     display: grid;
@@ -143,6 +264,11 @@ const roleParts = title.split("|").map((part) => part.trim());
 
     .lead {
       font-size: 19px;
+    }
+
+    /* No room for the edge: node, caps (wrapping inside) and arrow stay on one row. */
+    .hood-link .cta-line {
+      display: none;
     }
 
     .metrics {

@@ -23,7 +23,7 @@ const { pipeline, architecture } = Astro.props;
       </p>
       <button
         type="button"
-        class="toggle"
+        class="toggle cta"
         data-hood-toggle
         aria-controls="hood-body"
         aria-expanded="false"
@@ -250,72 +250,6 @@ const { pipeline, architecture } = Astro.props;
     background: #f3f6fd;
   }
 
-  .cta-node {
-    flex: none;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    border: 1.5px solid var(--color-accent);
-    background: var(--color-bg);
-    transition: background-color 0.3s;
-  }
-
-  .toggle:hover .cta-node,
-  .toggle:focus-visible .cta-node {
-    background: var(--color-accent);
-  }
-
-  .cta-text {
-    background: linear-gradient(
-      90deg,
-      var(--color-text) 0%,
-      var(--color-text) 42%,
-      var(--color-accent) 50%,
-      var(--color-text) 58%,
-      var(--color-text) 100%
-    );
-    background-size: 250% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: shine 4.5s linear infinite;
-  }
-
-  .toggle:hover .cta-text {
-    animation: none;
-    background: none;
-    color: var(--color-accent);
-  }
-
-  .cta-line {
-    position: relative;
-    width: 64px;
-    height: 6px;
-  }
-
-  .cta-line::before {
-    content: "";
-    position: absolute;
-    inset: 3px 0 auto;
-    height: 1px;
-    background: var(--color-line);
-  }
-
-  .cta-line::after {
-    content: "";
-    position: absolute;
-    top: 1px;
-    left: 0;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    animation: pulse 4.5s ease-in-out infinite;
-  }
-
-  .cta-arrow {
-    color: var(--color-accent);
-  }
-
   /* Open: a quiet button. */
   .hide {
     display: inline-flex;
@@ -329,33 +263,6 @@ const { pipeline, architecture } = Astro.props;
   .toggle:hover .hide {
     background: var(--color-text);
     color: var(--color-bg);
-  }
-
-  @keyframes shine {
-    from {
-      background-position: 100% 0;
-    }
-
-    to {
-      background-position: -150% 0;
-    }
-  }
-
-  @keyframes pulse {
-    0% {
-      left: 0;
-      opacity: 0;
-    }
-
-    15%,
-    85% {
-      opacity: 1;
-    }
-
-    100% {
-      left: 59px;
-      opacity: 0;
-    }
   }
 
   @keyframes hood-in {
@@ -374,30 +281,6 @@ const { pipeline, architecture } = Astro.props;
     #hood-body {
       animation: none;
     }
-
-    .cta-text {
-      animation: none;
-      background: none;
-      color: var(--color-accent);
-    }
-
-    .cta-line::after {
-      animation: none;
-      left: 29px;
-      opacity: 1;
-    }
-  }
-
-  :global(.freeze) .cta-text {
-    animation: none;
-    background: none;
-    color: var(--color-accent);
-  }
-
-  :global(.freeze) .cta-line::after {
-    animation: none;
-    left: 29px;
-    opacity: 1;
   }
 
   :global(.freeze) #hood-body {
