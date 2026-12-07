@@ -1,8 +1,25 @@
 // Chat backend. Order of checks for /api/session and /api/chat: Origin → secrets present →
-// method → session or Turnstile. The model call (stage 3.4) sits behind all of them.
+// method → session or Turnstile → thresholds in settings → rate limits → budget reserve.
+// The model is called only past all of them (PLAN section 4).
 
+import { reserve, settle } from "./budget";
+import {
+  consume,
+  MAX_MESSAGE_LENGTH,
+  readLimits,
+  visitorKey,
+  windows,
+  type CounterResult,
+} from "./limits";
+import { model } from "./model";
 import { signSession, verifySession } from "./session";
 import { MAX_TOKEN_LENGTH, verifyTurnstile } from "./turnstile";
+
+interface Secrets {
+  turnstile: string;
+  hmac: string;
+  ipSalt: string;
+}
 
 const API_ROUTES = new Set(["/api/session", "/api/chat"]);
 
@@ -37,7 +54,7 @@ async function health(env: Env): Promise<Response> {
 async function startSession(
   request: Request,
   env: Env,
-  secrets: { turnstile: string; hmac: string },
+  secrets: Secrets,
   cors: HeadersInit,
 ): Promise<Response> {
   const body = await request
@@ -51,6 +68,8 @@ async function startSession(
   ) {
     return json({ error: "challenge required" }, 401, cors);
   }
+  const limits = await readLimits(env.DB);
+  if (!limits) return json({ error: "unavailable" }, 503, cors);
   const hostnames = new Set(
     [...allowedOrigins(env)].map((origin) => new URL(origin).hostname),
   );
@@ -64,10 +83,17 @@ async function startSession(
     return json({ error: "challenge check unavailable" }, 502, cors);
   if (verdict === "failed")
     return json({ error: "challenge failed" }, 401, cors);
-  const { token: sessionToken, session } = await signSession(
-    secrets.hmac,
-    Date.now(),
+  const now = Date.now();
+  const visitor = await visitorKey(secrets.ipSalt, request);
+  const sessions = await consume(
+    env.DB,
+    `visitor-sessions:${visitor}`,
+    windows.hour,
+    limits.visitorSessionsPerHour,
+    now,
   );
+  if (!sessions.ok) return rateLimited("visitor", sessions, cors);
+  const { token: sessionToken, session } = await signSession(secrets.hmac, now);
   return json(
     { token: sessionToken, expiresAt: new Date(session.exp).toISOString() },
     200,
@@ -75,16 +101,78 @@ async function startSession(
   );
 }
 
+const rateLimited = (
+  scope: "session" | "visitor",
+  result: Extract<CounterResult, { ok: false }>,
+  cors: HeadersInit,
+) =>
+  json({ error: "rate_limited", scope }, 429, {
+    ...cors,
+    "retry-after": String(result.retryAfterSeconds),
+  });
+
 async function chat(
   request: Request,
-  hmac: string,
+  env: Env,
+  secrets: Secrets,
   cors: HeadersInit,
 ): Promise<Response> {
+  const now = Date.now();
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
-  const session = token ? await verifySession(hmac, token, Date.now()) : null;
+  const session = token ? await verifySession(secrets.hmac, token, now) : null;
   if (!session) return json({ error: "session required" }, 401, cors);
-  return json({ error: "not implemented" }, 501, cors);
+
+  const body = await request.json<{ message?: unknown }>().catch(() => null);
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
+  if (message === "" || message.length > MAX_MESSAGE_LENGTH) {
+    return json({ error: "message must be 1–500 characters" }, 400, cors);
+  }
+
+  const limits = await readLimits(env.DB);
+  if (!limits) return json({ error: "unavailable" }, 503, cors);
+
+  const perSession = await consume(
+    env.DB,
+    `session:${session.sid}`,
+    windows.hour,
+    limits.sessionMessagesPerHour,
+    now,
+  );
+  if (!perSession.ok) return rateLimited("session", perSession, cors);
+  const visitor = await visitorKey(secrets.ipSalt, request);
+  const perVisitor = await consume(
+    env.DB,
+    `visitor-messages:${visitor}`,
+    windows.day,
+    limits.visitorMessagesPerDay,
+    now,
+  );
+  if (!perVisitor.ok) return rateLimited("visitor", perVisitor, cors);
+
+  const reservation = await reserve(env.DB, now, {
+    dayNusd: limits.budgetDayNusd,
+    monthNusd: limits.budgetMonthNusd,
+  });
+  if (!reservation.ok) {
+    return json({ error: "paused", until: reservation.until }, 503, cors);
+  }
+  let cost = 0;
+  try {
+    const result = await model.call({ message });
+    cost = result.costNusd;
+    const headers = new Headers(result.response.headers);
+    for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+    return new Response(result.response.body, {
+      status: result.response.status,
+      headers,
+    });
+  } catch (error) {
+    console.error("chat: model call failed", error);
+    return json({ error: "upstream error" }, 502, cors);
+  } finally {
+    await settle(env.DB, reservation, cost);
+  }
 }
 
 async function api(
@@ -109,8 +197,12 @@ async function api(
       },
     });
   }
-  const { TURNSTILE_SECRET: turnstile, SESSION_HMAC_KEY: hmac } = env;
-  if (!turnstile || !hmac) {
+  const {
+    TURNSTILE_SECRET: turnstile,
+    SESSION_HMAC_KEY: hmac,
+    IP_HASH_SALT: ipSalt,
+  } = env;
+  if (!turnstile || !hmac || !ipSalt) {
     console.error("api: a secret is missing, refusing every request");
     return json({ error: "unavailable" }, 503, cors);
   }
@@ -120,9 +212,10 @@ async function api(
       allow: "POST, OPTIONS",
     });
   }
+  const secrets = { turnstile, hmac, ipSalt };
   return pathname === "/api/session"
-    ? startSession(request, env, { turnstile, hmac }, cors)
-    : chat(request, hmac, cors);
+    ? startSession(request, env, secrets, cors)
+    : chat(request, env, secrets, cors);
 }
 
 export default {

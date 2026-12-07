@@ -12,7 +12,9 @@
     "ALLOWED_ORIGINS": "https://maksimtrs.github.io",
   },
   // Set with `wrangler secret put`; the Worker refuses every API call while one is missing.
-  "secrets": { "required": ["TURNSTILE_SECRET", "SESSION_HMAC_KEY"] },
+  "secrets": {
+    "required": ["TURNSTILE_SECRET", "SESSION_HMAC_KEY", "IP_HASH_SALT"],
+  },
   "d1_databases": [
     {
       "binding": "DB",
