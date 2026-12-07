@@ -1,5 +1,5 @@
 ---
-import ChatPlaceholder from "./ChatPlaceholder.astro";
+import Chat from "./Chat.astro";
 import type { Pipeline } from "../lib/pipeline";
 
 interface Props {
@@ -78,7 +78,7 @@ const roleParts = title.split("|").map((part) => part.trim());
       ))}
     </dl>
   </div>
-  <ChatPlaceholder />
+  <Chat />
 </section>
 
 <style>
@@ -135,6 +135,11 @@ const roleParts = title.split("|").map((part) => part.trim());
     display: flex;
     flex-direction: column;
     gap: 28px;
+  }
+
+  /* The chat widened over the hero (Chat.astro): the profile column steps aside. */
+  .hero:has(:global(.chat[data-expanded])) .intro {
+    display: none;
   }
 
   .lead {

@@ -1,0 +1,173 @@
+---
+// The privacy notice for the chat (PLAN section 6). Plain and short: what is collected, why,
+// who processes it, for how long, and how to have it deleted. Linked from the consent screen.
+import Base from "../layouts/Base.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { loadResume } from "../lib/content";
+
+const resume = await loadResume();
+const UPDATED = "7 December 2026";
+---
+
+<Base
+  title={`Privacy notice — ${resume.name}`}
+  description="How the AI chat on this site handles your messages."
+>
+  <nav class="toolbar" aria-label="Privacy notice">
+    <a href="/">← Back to the site</a>
+  </nav>
+  <main class="privacy">
+    <h1>Privacy notice</h1>
+    <p class="updated">Last updated: {UPDATED}</p>
+
+    <p>
+      This site has an AI chat, “Ask about Maksim”, that answers questions about
+      Maksim’s CV and about how the site is built. It is an AI assistant (Claude
+      by Anthropic), not Maksim. This notice covers the chat only: the rest of
+      the site has no analytics and sets no cookies.
+    </p>
+
+    <h2>Who is responsible</h2>
+    <p>
+      {resume.name}, {resume.location}. Contact:{" "}
+      <a href={resume.links.linkedin}>LinkedIn</a>.
+    </p>
+
+    <h2>What is collected, and why</h2>
+    <ul>
+      <li>
+        <strong>Your questions and the chat’s answers</strong> — to answer you,
+        to keep the conversation’s context, to prevent abuse and to improve
+        answers.
+      </li>
+      <li>
+        <strong>A salted hash of your IP address</strong> (the /64 network for
+        IPv6) and of your browser’s user agent — to limit how many messages one
+        visitor can send. The address itself is not stored.
+      </li>
+      <li>
+        <strong>The Turnstile check</strong> — Cloudflare’s bot check runs when
+        you click “Start chat”, to keep automated traffic out.
+      </li>
+      <li>
+        <strong>Request metadata without text</strong> — model, token counts,
+        cost and timing, to watch spending and failures.
+      </li>
+    </ul>
+    <p>
+      The basis is your consent: you give it by clicking “Start chat”, and you
+      can withdraw it at any time by deleting the conversation and not using the
+      chat.
+    </p>
+
+    <h2>Who processes it, and where</h2>
+    <ul>
+      <li>
+        <strong>Cloudflare</strong> (USA) — runs the chat’s backend, stores the
+        conversation and runs the Turnstile check.
+      </li>
+      <li>
+        <strong>Anthropic</strong> (USA) — generates the answers: your question
+        and the recent conversation are sent to its API.
+      </li>
+    </ul>
+    <p>Nothing is sold or shared for advertising.</p>
+
+    <h2>How long it is kept</h2>
+    <ul>
+      <li>Questions and answers: 30 days, then deleted automatically.</li>
+      <li>
+        Hashed IP and user agent: deleted within two days, once the limit window
+        ends.
+      </li>
+      <li>
+        Questions with personal details removed may be kept without a time
+        limit, to test the quality of the chat’s answers.
+      </li>
+    </ul>
+
+    <h2>Your rights</h2>
+    <ul>
+      <li>
+        <strong>Delete your conversation</strong> with “Delete conversation” in
+        the chat: every stored message of your session is removed at once. After
+        the session ends (one hour), ask on LinkedIn instead.
+      </li>
+      <li>
+        Ask what is stored about you, have it corrected or deleted, or withdraw
+        consent — on <a href={resume.links.linkedin}>LinkedIn</a>.
+      </li>
+    </ul>
+
+    <h2>Age</h2>
+    <p>The chat is not for anyone under 16.</p>
+  </main>
+  <SiteFooter
+    name={resume.name}
+    location={resume.location}
+    links={resume.links}
+  />
+</Base>
+
+<style>
+  .toolbar,
+  .privacy {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-inline: var(--page-gutter);
+  }
+
+  .toolbar {
+    padding-top: 20px;
+    font-size: 14px;
+  }
+
+  .privacy {
+    padding-block: 24px 64px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 34px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .updated {
+    margin: 6px 0 24px;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+  }
+
+  h2 {
+    margin: 28px 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-text);
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  p,
+  ul {
+    margin: 0 0 12px;
+  }
+
+  ul {
+    padding-left: 20px;
+  }
+
+  li + li {
+    margin-top: 6px;
+  }
+
+  a {
+    color: var(--color-accent);
+  }
+</style>

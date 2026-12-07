@@ -7,12 +7,12 @@ test("hides the chat preview without ?chat=1", async ({ page }) => {
   await page.goto("/");
   const chat = page.getByRole("complementary", { name: "Ask about Maksim" });
   await expect(chat.getByText("Coming soon")).toBeVisible();
-  await expect(chat.locator("[data-chat-preview]")).toBeHidden();
+  await expect(chat.locator("[data-chat-gate]")).toBeHidden();
 });
 
 test("shows the chat preview with ?chat=1", async ({ page }) => {
   await page.goto("/?chat=1");
   const chat = page.getByRole("complementary", { name: "Ask about Maksim" });
-  await expect(chat.locator("[data-chat-preview]")).toBeVisible();
+  await expect(chat.locator("[data-chat-gate]")).toBeVisible();
   await expect(chat.getByText("Coming soon")).toBeHidden();
 });

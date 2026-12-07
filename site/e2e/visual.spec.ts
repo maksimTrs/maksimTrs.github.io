@@ -1,4 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  ask,
+  chat,
+  holdAnswerMidStream,
+  startChat,
+  stubChatBackend,
+  type ChatReply,
+} from "./chat-stub";
 
 // Pixels depend on the OS font stack: baselines come from the Playwright Linux image
 // (CI e2e job, or `npm run e2e:screenshots` locally), so other platforms skip.
@@ -42,4 +50,73 @@ test("CV print layout", async ({ page, isMobile }) => {
   await page.emulateMedia({ media: "print" });
   await open(page, "/cv/");
   await expect(page).toHaveScreenshot("cv-print.webp", { fullPage: true });
+});
+
+test("privacy notice", async ({ page }) => {
+  await open(page, "/privacy/");
+  await expect(page).toHaveScreenshot("privacy.webp", { fullPage: true });
+});
+
+// The chat states of design/mockups/ChatStates, against a stubbed Worker (e2e/chat-stub.ts).
+test.describe("chat states", () => {
+  test("01 consent", async ({ page }) => {
+    await open(page, "/?chat=1");
+    await expect(chat(page)).toHaveScreenshot("chat-01-consent.webp");
+  });
+
+  test("02 streaming", async ({ page }) => {
+    await stubChatBackend(page);
+    await holdAnswerMidStream(page, [
+      "Ja. Bei EPAM hat er ein Framework mit Java und Playwright ",
+      "von Grund auf aufgebaut, und bei JetBrains nutzt er",
+    ]);
+    await startChat(page);
+    await ask(page, "Hat er Erfahrung mit Playwright?");
+    await page.getByText("bei JetBrains nutzt er").waitFor();
+    await expect(chat(page)).toHaveScreenshot("chat-02-streaming.webp");
+  });
+
+  const refusals = {
+    "03-not-in-cv": {
+      question: "What is his salary expectation?",
+      reply: {
+        answer: [
+          "That isn’t in the CV. You can ask Maksim directly on LinkedIn.",
+        ],
+      },
+      shows: "That isn’t in the CV",
+    },
+    "04-rate-limited": {
+      question: "tell me more",
+      reply: {
+        status: 429,
+        body: { error: "rate_limited", scope: "session" },
+        headers: { "retry-after": "240" },
+      },
+      shows: "You’ve asked a lot",
+    },
+    "05-daily-limit": {
+      question: "What did he do at EPAM?",
+      reply: { status: 503, body: { error: "paused", until: "day" } },
+      shows: "today’s limit",
+    },
+    "06-unavailable": {
+      question: "What did he do at EPAM?",
+      reply: { status: 502, body: { error: "upstream error" } },
+      shows: "temporarily unavailable",
+    },
+  } satisfies Record<
+    string,
+    { question: string; reply: ChatReply; shows: string }
+  >;
+
+  for (const [name, { question, reply, shows }] of Object.entries(refusals)) {
+    test(name.replace(/-/g, " "), async ({ page }) => {
+      await stubChatBackend(page, { replies: [reply] });
+      await startChat(page);
+      await ask(page, question);
+      await page.getByText(shows).waitFor();
+      await expect(chat(page)).toHaveScreenshot(`chat-${name}.webp`);
+    });
+  }
 });
