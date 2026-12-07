@@ -218,13 +218,20 @@ describe("history", () => {
 });
 
 describe("upstream refusals", () => {
+  /** An error answer from Anthropic, passed on by the Gateway: Anthropic stamps a request id. */
   const refusal =
     (status: number, message: string, extra: object = {}): GatewayHandler =>
     () =>
       Response.json(
         { type: "error", error: { type: "error", message, ...extra } },
-        { status },
+        { status, headers: { "request-id": "req_test" } },
       );
+  /** An error answer made by the Gateway itself: no Anthropic request id. The body of the
+   *  Settings → Limits spend cap is not documented; this Cloudflare-style one is a guess. */
+  const gatewayRefusal =
+    (status: number, body: object): GatewayHandler =>
+    () =>
+      Response.json(body, { status });
 
   it.each([
     [
@@ -235,11 +242,22 @@ describe("upstream refusals", () => {
       ),
     ],
     [
-      "the Gateway spend cap (429)",
-      refusal(429, "Spending limit exceeded", {
-        bucket: "b",
-        spent: 1,
-        limit: 1,
+      "the Gateway Policies spend cap (429)",
+      gatewayRefusal(429, {
+        success: false,
+        error: {
+          message: "Spending limit exceeded",
+          bucket: "b",
+          spent: 1,
+          limit: 1,
+        },
+      }),
+    ],
+    [
+      "the Gateway spend limit of Settings → Limits (429)",
+      gatewayRefusal(429, {
+        success: false,
+        errors: [{ code: 2017, message: "Spend limit reached" }],
       }),
     ],
     [
@@ -267,8 +285,15 @@ describe("upstream refusals", () => {
   it.each([
     ["a revoked key (401)", refusal(401, "invalid x-api-key")],
     [
+      "Anthropic's own rate limit (429)",
+      refusal(429, "Number of request tokens has exceeded your rate limit"),
+    ],
+    [
       "a model the Gateway policy refuses (403)",
-      refusal(403, "Access denied by policy"),
+      gatewayRefusal(403, {
+        success: false,
+        error: { message: "Access denied by policy" },
+      }),
     ],
     ["an upstream failure (500)", refusal(500, "Internal server error")],
     [
