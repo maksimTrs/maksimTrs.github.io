@@ -8,7 +8,14 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            // Fixtures for the secrets; production values live in `wrangler secret`.
+            TURNSTILE_SECRET: "test-turnstile-secret",
+            SESSION_HMAC_KEY: "test-session-hmac-key",
+          },
+        },
       }),
     ],
     test: {

@@ -19,13 +19,54 @@ import { CHAT_PUBLIC } from "astro:env/client";
   </div>
   <div class="chat-body" data-chat-preview hidden={!CHAT_PUBLIC}>
     <p>
-      Chat preview. The backend is being built step by step; the chat itself
-      appears here once it is ready.
+      You’re chatting with an AI assistant (Claude by Anthropic), not with
+      Maksim. Answers can be wrong — the CV is the source of truth.
     </p>
+    <p>
+      Your messages are processed by Anthropic and Cloudflare (USA) and stored
+      for 30 days to prevent abuse and improve answers. Please don’t share
+      personal data. Not for users under 16.
+    </p>
+    <div class="consent">
+      <button type="button" class="start" data-chat-start>
+        Start chat
+      </button>
+      <p class="note">
+        By clicking “Start chat” you agree to this.{" "}
+        <a href="/privacy">Privacy notice</a>
+      </p>
+    </div>
+    <!-- Turnstile draws its widget here, and only after the click. -->
+    <div data-chat-turnstile></div>
+    <p class="status" role="status" data-chat-status></p>
   </div>
 </aside>
 
 <script>
+  import { CHAT_API_URL, TURNSTILE_SITE_KEY } from "astro:env/client";
+
+  // https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+  interface Turnstile {
+    render(
+      el: HTMLElement,
+      options: {
+        sitekey: string;
+        action: string;
+        callback: (token: string) => void;
+        "error-callback": () => void;
+      },
+    ): string;
+    remove(widgetId: string): void;
+  }
+  declare global {
+    interface Window {
+      turnstile?: Turnstile;
+    }
+  }
+
+  const TURNSTILE_SRC =
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
   if (new URLSearchParams(location.search).get("chat") === "1") {
     for (const el of document.querySelectorAll<HTMLElement>(
       "[data-chat-placeholder], [data-chat-preview]",
@@ -33,6 +74,74 @@ import { CHAT_PUBLIC } from "astro:env/client";
       el.hidden = "chatPlaceholder" in el.dataset;
     }
   }
+
+  /** Loads Turnstile once. Nothing is fetched from Cloudflare before the click. */
+  let turnstileLoaded: Promise<Turnstile> | undefined;
+  function loadTurnstile(): Promise<Turnstile> {
+    turnstileLoaded ??= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SRC;
+      script.async = true;
+      script.onload = () =>
+        window.turnstile
+          ? resolve(window.turnstile)
+          : reject(new Error("Turnstile did not load"));
+      script.onerror = () => {
+        turnstileLoaded = undefined;
+        reject(new Error("Turnstile did not load"));
+      };
+      document.head.append(script);
+    });
+    return turnstileLoaded;
+  }
+
+  /** Solves the challenge; resolves with the one-time Turnstile token. */
+  async function solveChallenge(host: HTMLElement): Promise<string> {
+    const turnstile = await loadTurnstile();
+    return new Promise((resolve, reject) => {
+      const id = turnstile.render(host, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "start-chat",
+        callback: (token) => {
+          turnstile.remove(id);
+          resolve(token);
+        },
+        "error-callback": () => {
+          turnstile.remove(id);
+          reject(new Error("Turnstile challenge failed"));
+        },
+      });
+    });
+  }
+
+  const start = document.querySelector<HTMLButtonElement>("[data-chat-start]");
+  const status = document.querySelector<HTMLElement>("[data-chat-status]");
+  const host = document.querySelector<HTMLElement>("[data-chat-turnstile]");
+
+  start?.addEventListener("click", async () => {
+    if (!status || !host) return;
+    start.disabled = true;
+    status.textContent = "Checking that you’re human…";
+    try {
+      const turnstileToken = await solveChallenge(host);
+      const res = await fetch(new URL("/api/session", CHAT_API_URL), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ turnstileToken }),
+      });
+      if (!res.ok) throw new Error(`session refused: ${res.status}`);
+      // The token itself is kept by the chat UI (stage 3.5), in page memory only.
+      await res.json();
+      status.textContent = "Session started. The chat itself arrives soon.";
+      start.hidden = true;
+    } catch (error) {
+      console.warn("chat: could not start a session", error);
+      status.textContent = "Couldn’t start the chat. Please try again.";
+      start.disabled = false;
+    }
+  });
+
+  export {};
 </script>
 
 <style>
@@ -75,6 +184,48 @@ import { CHAT_PUBLIC } from "astro:env/client";
     justify-content: center;
     gap: 16px;
     flex-grow: 1;
+  }
+
+  .consent {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  .start {
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--color-accent);
+    border: 1px solid var(--color-accent);
+    padding: 12px 20px;
+    cursor: pointer;
+  }
+
+  .start:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .start[hidden] {
+    display: none;
+  }
+
+  .note,
+  .status {
+    font-size: 13px;
+  }
+
+  .note a {
+    color: var(--color-accent);
+  }
+
+  .status:empty {
+    display: none;
   }
 
   /* `display: flex` above would override the hidden attribute. */

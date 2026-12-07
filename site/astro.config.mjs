@@ -12,6 +12,17 @@ export default defineConfig({
         access: "public",
         default: false,
       }),
+      // Where the chat backend lives, and the Turnstile widget it checks. Both are public.
+      CHAT_API_URL: envField.string({
+        context: "client",
+        access: "public",
+        default: "https://ai-factory-chat.maksimtrs.workers.dev",
+      }),
+      TURNSTILE_SITE_KEY: envField.string({
+        context: "client",
+        access: "public",
+        default: "0x4AAAAAAGj99NqehjZxFoqs",
+      }),
     },
   },
 });
