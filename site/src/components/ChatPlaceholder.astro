@@ -1,5 +1,8 @@
 ---
 // Static stand-in until the chat ships (stage 3): no input, nothing that looks clickable.
+// Behind the CHAT_PUBLIC flag sits the chat preview: shown to everyone when the flag is on,
+// otherwise only with `?chat=1`. The flag hides the chat, it does not protect the API.
+import { CHAT_PUBLIC } from "astro:env/client";
 ---
 
 <aside class="chat" aria-labelledby="chat-title">
@@ -7,14 +10,30 @@
     <h2 id="chat-title">Ask about Maksim</h2>
     <span class="tag">AI · answers from the CV</span>
   </div>
-  <div class="chat-body">
+  <div class="chat-body" data-chat-placeholder hidden={CHAT_PUBLIC}>
     <p>
       An AI assistant that answers questions about Maksim’s experience — and
       about how this site is built — is on its way.
     </p>
     <p class="soon">Coming soon</p>
   </div>
+  <div class="chat-body" data-chat-preview hidden={!CHAT_PUBLIC}>
+    <p>
+      Chat preview. The backend is being built step by step; the chat itself
+      appears here once it is ready.
+    </p>
+  </div>
 </aside>
+
+<script>
+  if (new URLSearchParams(location.search).get("chat") === "1") {
+    for (const el of document.querySelectorAll<HTMLElement>(
+      "[data-chat-placeholder], [data-chat-preview]",
+    )) {
+      el.hidden = "chatPlaceholder" in el.dataset;
+    }
+  }
+</script>
 
 <style>
   .chat {
@@ -56,6 +75,11 @@
     justify-content: center;
     gap: 16px;
     flex-grow: 1;
+  }
+
+  /* `display: flex` above would override the hidden attribute. */
+  .chat-body[hidden] {
+    display: none;
   }
 
   p {

@@ -50,7 +50,7 @@
           "text": "Evals — promptfoo on PR, DeepEval nightly",
           "status": "planned"
         },
-        { "text": "Deploy the Worker", "status": "planned" }
+        { "text": "Deploy the Worker", "status": "live" }
       ]
     },
     {
