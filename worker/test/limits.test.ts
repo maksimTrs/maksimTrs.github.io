@@ -46,14 +46,25 @@ const chat = async (
   return res;
 };
 
+/** A chat request from `ip` with a session issued to it. */
+const chatAs = async (
+  ip: string,
+  opts: Omit<NonNullable<Parameters<typeof chatRequest>[1]>, "ip"> = {},
+) => chat(await freshSession(ip), { ...opts, ip });
+
+/** The request a new visitor sends: its own address and session. */
+const asNewVisitor = async () => {
+  const ip = newVisitorIp();
+  return chatRequest(await freshSession(ip), { ip });
+};
+
 describe("message layer (code)", () => {
   it.each([
     ["an empty message", ""],
     ["a blank message", "   "],
     ["a message over 500 characters", "x".repeat(501)],
   ])("refuses %s with 400 and no model call", async (_, message) => {
-    const res = await chat(await freshSession(), {
-      ip: newVisitorIp(),
+    const res = await chatAs(newVisitorIp(), {
       message,
     });
     expect(res.status).toBe(400);
@@ -61,8 +72,7 @@ describe("message layer (code)", () => {
   });
 
   it("accepts exactly 500 characters", async () => {
-    const res = await chat(await freshSession(), {
-      ip: newVisitorIp(),
+    const res = await chatAs(newVisitorIp(), {
       message: "x".repeat(500),
     });
     expect(res.status).toBe(200);
@@ -72,8 +82,8 @@ describe("message layer (code)", () => {
 
 describe("session layer: messages per hour", () => {
   it("lets the 3rd message through and refuses the 4th with 429", async () => {
-    const token = await freshSession();
     const ip = newVisitorIp();
+    const token = await freshSession(ip);
     for (let i = 0; i < 3; i++)
       expect((await chat(token, { ip })).status).toBe(200);
     const res = await chat(token, { ip });
@@ -91,9 +101,9 @@ describe("visitor layer", () => {
   it("refuses the 6th message of the day from one visitor across sessions", async () => {
     const ip = newVisitorIp();
     for (let i = 0; i < 5; i++) {
-      expect((await chat(await freshSession(), { ip })).status).toBe(200);
+      expect((await chat(await freshSession(ip), { ip })).status).toBe(200);
     }
-    const res = await chat(await freshSession(), { ip });
+    const res = await chat(await freshSession(ip), { ip });
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({
       error: "rate_limited",
@@ -105,9 +115,9 @@ describe("visitor layer", () => {
   it("counts an IPv6 /64 as one visitor", async () => {
     for (let i = 1; i <= 5; i++) {
       const ip = `2001:db8:1:2::${i}`;
-      expect((await chat(await freshSession(), { ip })).status).toBe(200);
+      expect((await chat(await freshSession(ip), { ip })).status).toBe(200);
     }
-    const res = await chat(await freshSession(), {
+    const res = await chat(await freshSession("2001:db8:1:2:ffff::9"), {
       ip: "2001:db8:1:2:ffff::9",
     });
     expect(res.status).toBe(429);
@@ -115,7 +125,7 @@ describe("visitor layer", () => {
 
   it("keeps no IP or user agent in D1, only a hash", async () => {
     const ip = "192.0.2.77";
-    await chat(await freshSession(), { ip, ua: "Mozilla/5.0 Unique" });
+    await chat(await freshSession(ip), { ip, ua: "Mozilla/5.0 Unique" });
     const { results } = await env.DB.prepare("SELECT key FROM counters").all<{
       key: string;
     }>();
@@ -153,7 +163,7 @@ describe("global budget", () => {
 
   it("pauses for the day once the daily budget cannot cover a worst case", async () => {
     await seedSettings({ budget_day_usd: usd(worst - 1) });
-    const res = await chat(await freshSession(), { ip: newVisitorIp() });
+    const res = await chatAs(newVisitorIp());
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: "paused", until: "day" });
     expect(modelCalls()).toBe(0);
@@ -161,7 +171,7 @@ describe("global budget", () => {
 
   it("pauses for the month once the monthly budget cannot cover a worst case", async () => {
     await seedSettings({ budget_month_usd: usd(worst - 1) });
-    const res = await chat(await freshSession(), { ip: newVisitorIp() });
+    const res = await chatAs(newVisitorIp());
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: "paused", until: "month" });
     expect(modelCalls()).toBe(0);
@@ -169,7 +179,7 @@ describe("global budget", () => {
 
   it("books the actual cost and releases the reserve", async () => {
     await env.DB.prepare("DELETE FROM budget").run();
-    await chat(await freshSession(), { ip: newVisitorIp() });
+    await chatAs(newVisitorIp());
     const rows = await env.DB.prepare(
       "SELECT spent_nusd, reserved_nusd FROM budget",
     ).all();
@@ -183,7 +193,7 @@ describe("global budget", () => {
     await env.DB.prepare("DELETE FROM budget").run();
     gateway.spy.mockRestore();
     gateway = stubUpstream(() => new Response("oops", { status: 500 }));
-    const res = await chat(await freshSession(), { ip: newVisitorIp() });
+    const res = await chatAs(newVisitorIp());
     expect(res.status).toBe(502);
     const rows = await env.DB.prepare(
       "SELECT spent_nusd, reserved_nusd FROM budget",
@@ -206,9 +216,7 @@ describe("global budget", () => {
       return sse(answerEvents(["ok"], WORST_TOKENS));
     });
     const requests = await Promise.all(
-      Array.from({ length: 10 }, async () =>
-        chatRequest(await freshSession(), { ip: newVisitorIp() }),
-      ),
+      Array.from({ length: 10 }, async () => await asNewVisitor()),
     );
     const pending = requests.map(async (init) => {
       const res = await call("/api/chat", init);
@@ -234,15 +242,13 @@ describe("fail-closed settings", () => {
     "budget_month_usd",
   ])("answers 503 without %s, no model call", async (key) => {
     await env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(key).run();
-    const res = await chat(await freshSession(), { ip: newVisitorIp() });
+    const res = await chatAs(newVisitorIp());
     expect(res.status).toBe(503);
     expect(modelCalls()).toBe(0);
   });
 
   it("answers 503 for a malformed threshold", async () => {
     await seedSettings({ budget_day_usd: "lots" });
-    expect(
-      (await chat(await freshSession(), { ip: newVisitorIp() })).status,
-    ).toBe(503);
+    expect((await chatAs(newVisitorIp())).status).toBe(503);
   });
 });

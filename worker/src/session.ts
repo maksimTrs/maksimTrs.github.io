@@ -1,6 +1,7 @@
 // Session token: base64url(JSON payload) "." base64url(HMAC-SHA256 of that part).
 // Stateless: the signature proves the Worker issued it after a passed Turnstile challenge.
 // `sid` is the session id later steps key their records by (limits, history, deletion).
+// `vis` is the visitor key (limits.ts) it was issued to: the token works from that address only.
 
 export const SESSION_TTL_MS = 60 * 60_000;
 
@@ -8,6 +9,8 @@ export interface Session {
   sid: string;
   /** Expiry, ms since epoch. */
   exp: number;
+  /** Visitor key of the address the session was issued to. */
+  vis: string;
 }
 
 const encoder = new TextEncoder();
@@ -36,10 +39,12 @@ const hmacKey = (secret: string) =>
 export async function signSession(
   secret: string,
   now: number,
+  visitor: string,
 ): Promise<{ token: string; session: Session }> {
   const session: Session = {
     sid: crypto.randomUUID(),
     exp: now + SESSION_TTL_MS,
+    vis: visitor,
   };
   const payload = toBase64Url(encoder.encode(JSON.stringify(session)));
   const signature = await crypto.subtle.sign(
@@ -53,11 +58,13 @@ export async function signSession(
   };
 }
 
-/** The session behind `token`, or null if it is malformed, forged or expired. */
+/** The session behind `token`, or null if it is malformed, forged, expired or was issued to
+ *  another visitor. */
 export async function verifySession(
   secret: string,
   token: string,
   now: number,
+  visitor: string,
 ): Promise<Session | null> {
   const [payload, signature, ...rest] = token.split(".");
   if (!payload || !signature || rest.length > 0) return null;
@@ -74,5 +81,5 @@ export async function verifySession(
   const payloadBytes = fromBase64Url(payload);
   if (!payloadBytes) return null;
   const session = JSON.parse(new TextDecoder().decode(payloadBytes)) as Session;
-  return session.exp > now ? session : null;
+  return session.exp > now && session.vis === visitor ? session : null;
 }

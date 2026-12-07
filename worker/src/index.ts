@@ -110,7 +110,11 @@ async function startSession(
     now,
   );
   if (!sessions.ok) return rateLimited("visitor", sessions, cors);
-  const { token: sessionToken, session } = await signSession(secrets.hmac, now);
+  const { token: sessionToken, session } = await signSession(
+    secrets.hmac,
+    now,
+    visitor,
+  );
   return json(
     { token: sessionToken, expiresAt: new Date(session.exp).toISOString() },
     200,
@@ -128,11 +132,14 @@ const rateLimited = (
     "retry-after": String(result.retryAfterSeconds),
   });
 
-/** The session in `Authorization: Bearer <token>`, or null if absent, forged or expired. */
-async function sessionOf(request: Request, hmac: string, now: number) {
+/** The session in `Authorization: Bearer <token>`, or null if absent, forged, expired or
+ *  sent from another address than the one it was issued to. */
+async function sessionOf(request: Request, secrets: Secrets, now: number) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
-  return token ? verifySession(hmac, token, now) : null;
+  if (!token) return null;
+  const visitor = await visitorKey(secrets.ipSalt, request);
+  return verifySession(secrets.hmac, token, now, visitor);
 }
 
 /** "Delete conversation": removes every stored record of the session (PLAN section 6). */
@@ -142,7 +149,7 @@ async function deleteChat(
   secrets: Secrets,
   cors: HeadersInit,
 ): Promise<Response> {
-  const session = await sessionOf(request, secrets.hmac, Date.now());
+  const session = await sessionOf(request, secrets, Date.now());
   if (!session) return json({ error: "session required" }, 401, cors);
   const deleted = await deleteConversation(env.DB, session.sid);
   return json({ deleted }, 200, cors);
@@ -156,7 +163,7 @@ async function chat(
   cors: HeadersInit,
 ): Promise<Response> {
   const now = Date.now();
-  const session = await sessionOf(request, secrets.hmac, now);
+  const session = await sessionOf(request, secrets, now);
   if (!session) return json({ error: "session required" }, 401, cors);
 
   const body = await request.json<{ message?: unknown }>().catch(() => null);

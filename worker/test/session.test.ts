@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { signSession } from "../src/session";
+import { visitorOf } from "./fixtures";
 import { post, SITE } from "./call";
 import { seedSettings } from "./fixtures";
 import { stubUpstream } from "./upstream";
@@ -97,7 +98,11 @@ describe("POST /api/chat sessions", () => {
   });
 
   it("rejects a forged session with 401", async () => {
-    const real = await signSession(env.SESSION_HMAC_KEY, Date.now());
+    const real = await signSession(
+      env.SESSION_HMAC_KEY,
+      Date.now(),
+      await visitorOf("unknown"),
+    );
     const [payload] = real.token.split(".");
     expect((await chat(`${payload}.AAAA`)).status).toBe(401);
     expect((await chat(`${payload}x.${real.token.split(".")[1]}`)).status).toBe(
@@ -107,7 +112,11 @@ describe("POST /api/chat sessions", () => {
   });
 
   it("rejects a session signed with another key with 401", async () => {
-    const other = await signSession("another-key", Date.now());
+    const other = await signSession(
+      "another-key",
+      Date.now(),
+      await visitorOf("unknown"),
+    );
     expect((await chat(other.token)).status).toBe(401);
   });
 
@@ -115,6 +124,7 @@ describe("POST /api/chat sessions", () => {
     const old = await signSession(
       env.SESSION_HMAC_KEY,
       Date.now() - 61 * 60_000,
+      await visitorOf("unknown"),
     );
     expect((await chat(old.token)).status).toBe(401);
   });
