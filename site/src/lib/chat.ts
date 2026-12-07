@@ -102,3 +102,47 @@ export const UNAVAILABLE: Refusal = {
 export function availableIn(seconds: number): string {
   return `Available again in ${String(Math.ceil(seconds / 60))} min`;
 }
+
+/** What the tab keeps across a reload (sessionStorage): the session, the visible messages
+ *  and whether the chat was widened. Gone when the tab closes or the session expires. */
+export interface SavedChat {
+  token: string;
+  /** ms since epoch, from the session's `expiresAt`. */
+  expiresAt: number;
+  open: boolean;
+  log: { kind: string; text: string }[];
+}
+
+export const SAVED_KEY = "ask-about-maksim";
+
+/** The saved chat, or null if there is none, it is malformed or its session has expired. */
+export function readSaved(storage: Storage, now: number): SavedChat | null {
+  try {
+    const raw = storage.getItem(SAVED_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<SavedChat>;
+    const valid =
+      typeof saved.token === "string" &&
+      typeof saved.expiresAt === "number" &&
+      saved.expiresAt > now &&
+      Array.isArray(saved.log) &&
+      saved.log.every(
+        (m) => typeof m.kind === "string" && typeof m.text === "string",
+      );
+    if (valid) return { ...(saved as SavedChat), open: saved.open === true };
+    storage.removeItem(SAVED_KEY);
+  } catch {
+    // Storage blocked or the value unreadable: start from the consent screen.
+  }
+  return null;
+}
+
+/** Saves the chat, or forgets it with `null`. Storage failures leave a working page. */
+export function writeSaved(storage: Storage, chat: SavedChat | null): void {
+  try {
+    if (chat) storage.setItem(SAVED_KEY, JSON.stringify(chat));
+    else storage.removeItem(SAVED_KEY);
+  } catch {
+    // Private mode or a full quota: the chat works, it just won't survive a reload.
+  }
+}

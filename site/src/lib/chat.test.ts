@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { availableIn, parseEvents, refusalFor, UNAVAILABLE } from "./chat";
+import {
+  availableIn,
+  parseEvents,
+  readSaved,
+  refusalFor,
+  SAVED_KEY,
+  UNAVAILABLE,
+  writeSaved,
+  type SavedChat,
+} from "./chat";
 
 describe("parseEvents", () => {
   it("reads complete events and keeps the unfinished tail", () => {
@@ -70,4 +79,65 @@ describe("refusalFor", () => {
 
 it("availableIn never shows 0 minutes", () => {
   expect(availableIn(5)).toBe("Available again in 1 min");
+});
+
+describe("readSaved / writeSaved", () => {
+  /** A Storage backed by a Map, as sessionStorage behaves. */
+  const memory = (): Storage => {
+    const map = new Map<string, string>();
+    return {
+      get length() {
+        return map.size;
+      },
+      clear: () => map.clear(),
+      getItem: (k) => map.get(k) ?? null,
+      key: (i) => [...map.keys()][i] ?? null,
+      removeItem: (k) => map.delete(k),
+      setItem: (k, v) => map.set(k, v),
+    };
+  };
+  const chat: SavedChat = {
+    token: "t.s",
+    expiresAt: 2_000,
+    open: true,
+    log: [
+      { kind: "question", text: "Hi" },
+      { kind: "answer", text: "Hello." },
+    ],
+  };
+
+  it("round-trips a live session", () => {
+    const storage = memory();
+    writeSaved(storage, chat);
+    expect(readSaved(storage, 1_000)).toEqual(chat);
+  });
+
+  it("drops an expired session", () => {
+    const storage = memory();
+    writeSaved(storage, chat);
+    expect(readSaved(storage, 2_000)).toBeNull();
+    expect(storage.getItem(SAVED_KEY)).toBeNull();
+  });
+
+  it("drops a malformed value and forgets on null", () => {
+    const storage = memory();
+    storage.setItem(SAVED_KEY, '{"token":1}');
+    expect(readSaved(storage, 0)).toBeNull();
+    writeSaved(storage, chat);
+    writeSaved(storage, null);
+    expect(readSaved(storage, 0)).toBeNull();
+  });
+
+  it("survives a storage that throws", () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("quota");
+      },
+    } as unknown as Storage;
+    expect(readSaved(broken, 0)).toBeNull();
+    expect(() => writeSaved(broken, chat)).not.toThrow();
+  });
 });

@@ -103,9 +103,12 @@ const SUGGESTED = [
   import {
     availableIn,
     parseEvents,
+    readSaved,
     refusalFor,
     UNAVAILABLE,
+    writeSaved,
     type Refusal,
+    type SavedChat,
   } from "../lib/chat";
 
   // https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
@@ -157,8 +160,19 @@ const SUGGESTED = [
     gate.hidden = false;
   }
 
-  /** The session token: in page memory only, gone on reload or "Delete conversation". */
-  let token: string | null = null;
+  /** The session, kept in this tab's sessionStorage: a reload keeps the conversation, closing
+   *  the tab, the session's expiry or "Delete conversation" ends it. */
+  let session: SavedChat | null = null;
+  const storage = (() => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null; // storage blocked: the chat lasts until a reload
+    }
+  })();
+  const persist = () => {
+    if (storage) writeSaved(storage, session);
+  };
   let busy = false;
   let unlockTimer: number | undefined;
 
@@ -206,7 +220,7 @@ const SUGGESTED = [
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(session ? { authorization: `Bearer ${session.token}` } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -219,12 +233,20 @@ const SUGGESTED = [
     if (phone.matches) chat.dataset.fullscreen = "";
     else chat.dataset.expanded = "";
     back.hidden = false;
+    if (session && !session.open) {
+      session.open = true;
+      persist();
+    }
   }
 
   function close() {
     delete chat.dataset.expanded;
     delete chat.dataset.fullscreen;
     back.hidden = true;
+    if (session?.open) {
+      session.open = false;
+      persist();
+    }
   }
 
   back.addEventListener("click", close);
@@ -240,7 +262,8 @@ const SUGGESTED = [
   }
 
   function showGate(message = "") {
-    token = null;
+    session = null;
+    persist();
     log.replaceChildren();
     conversation.hidden = true;
     form.hidden = true;
@@ -259,7 +282,14 @@ const SUGGESTED = [
       const turnstileToken = await solveChallenge();
       const res = await api("/api/session", { turnstileToken });
       if (!res.ok) throw new Error(`session refused: ${String(res.status)}`);
-      ({ token } = (await res.json()) as { token: string });
+      const issued = (await res.json()) as { token: string; expiresAt: string };
+      session = {
+        token: issued.token,
+        expiresAt: Date.parse(issued.expiresAt),
+        open: false,
+        log: [],
+      };
+      persist();
       status.textContent = "";
       showConversation();
       open();
@@ -273,13 +303,30 @@ const SUGGESTED = [
 
   // --- Asking -------------------------------------------------------------------------------
 
-  function bubble(kind: "question" | "answer" | Refusal["kind"], text = "") {
+  type Kind = "question" | "answer" | Refusal["kind"];
+  const KINDS = new Set<string>([
+    "question",
+    "answer",
+    "rate-limited",
+    "paused",
+    "unavailable",
+    "too-long",
+  ]);
+
+  /** Keeps a finished message for the next reload. */
+  function remember(kind: Kind, text: string) {
+    if (!session) return;
+    session.log.push({ kind, text });
+    persist();
+  }
+
+  function bubble(kind: Kind, text = "", scroll = true) {
     const p = document.createElement("p");
     p.className = `msg ${kind}`;
     // Plain text only: whatever the model writes never becomes markup.
     p.textContent = text;
     log.append(p);
-    p.scrollIntoView({ block: "nearest" });
+    if (scroll) p.scrollIntoView({ block: "nearest" });
     return p;
   }
 
@@ -314,6 +361,7 @@ const SUGGESTED = [
       return;
     }
     bubble(refusal.kind, refusal.message);
+    remember(refusal.kind, refusal.message);
     if (refusal.lockedPlaceholder) {
       lock(refusal.lockedPlaceholder, refusal.unlockAfter);
     }
@@ -344,10 +392,11 @@ const SUGGESTED = [
 
   async function ask(question: string) {
     const message = question.trim();
-    if (!message || busy || !token) return;
+    if (!message || busy || !session) return;
     busy = true;
     send.disabled = true;
     bubble("question", message);
+    remember("question", message);
     input.value = "";
     log.setAttribute("aria-busy", "true");
     let failed: Refusal | null = null;
@@ -361,8 +410,10 @@ const SUGGESTED = [
         answer.classList.add("streaming");
         const finished = await stream(res, answer);
         answer.classList.remove("streaming");
+        const text = answer.textContent;
         if (!finished) failed = UNAVAILABLE;
-        else if (!answer.textContent) answer.remove();
+        else if (!text) answer.remove();
+        if (text) remember("answer", text);
       } else {
         const body = (await res.json().catch(() => ({}))) as {
           error?: unknown;
@@ -418,6 +469,21 @@ const SUGGESTED = [
       deleteButton.disabled = false;
     }
   });
+
+  // --- After a reload: the same conversation, laid out as the visitor left it -------------
+
+  if (storage && !gate.hidden) {
+    const saved = readSaved(storage, Date.now());
+    if (saved) {
+      for (const { kind, text } of saved.log) {
+        // Restored quietly: the page keeps the scroll the browser gives it.
+        if (KINDS.has(kind)) bubble(kind as Kind, text, false);
+      }
+      session = saved;
+      showConversation();
+      if (saved.open) open();
+    }
+  }
 
   export {};
 </script>

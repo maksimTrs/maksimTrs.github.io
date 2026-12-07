@@ -181,3 +181,91 @@ test("phone: the chat fills the screen while asking", async ({
     .click();
   expect((await chat(page).boundingBox())?.y).toBeGreaterThan(0);
 });
+
+test.describe("after a reload", () => {
+  test("keeps the session, the conversation and the layout", async ({
+    page,
+  }) => {
+    const seen = await stubChatBackend(page, {
+      replies: [{ answer: ["Hello there."] }, { answer: ["Still here."] }],
+    });
+    await startChat(page);
+    await ask(page, "Hi");
+    await expect(log(page)).toContainText("Hello there.");
+
+    await page.reload();
+
+    await expect(log(page)).toContainText("Hi");
+    await expect(log(page)).toContainText("Hello there.");
+    await expect(
+      chat(page).getByRole("button", { name: "Start chat" }),
+    ).toBeHidden();
+    await expect(
+      chat(page).getByRole("button", { name: /back to profile/i }),
+    ).toBeVisible();
+    expect(seen.turnstile).toHaveLength(1);
+    expect(seen.session).toHaveLength(1);
+
+    await ask(page, "Again?");
+    await expect(log(page)).toContainText("Still here.");
+    expect(seen.chat.at(-1)?.authorization).toBe(`Bearer ${SESSION_TOKEN}`);
+  });
+
+  test("keeps the chat collapsed if it was collapsed", async ({ page }) => {
+    await stubChatBackend(page);
+    await startChat(page);
+    await chat(page)
+      .getByRole("button", { name: /back to profile/i })
+      .click();
+    await page.reload();
+    await expect(input(page)).toBeVisible();
+    await expect(
+      chat(page).getByRole("button", { name: /back to profile/i }),
+    ).toBeHidden();
+  });
+
+  test("starts from consent once the session has expired", async ({ page }) => {
+    await stubChatBackend(page);
+    await startChat(page);
+    await page.evaluate(() => {
+      const key = "ask-about-maksim";
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}");
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ ...saved, expiresAt: Date.now() - 1 }),
+      );
+    });
+    await page.reload();
+    await expect(
+      chat(page).getByRole("button", { name: "Start chat" }),
+    ).toBeVisible();
+    await expect(input(page)).toBeHidden();
+  });
+
+  test("starts from consent after Delete conversation", async ({ page }) => {
+    await stubChatBackend(page);
+    await startChat(page);
+    await ask(page, "Hi");
+    await chat(page)
+      .getByRole("button", { name: "Delete conversation" })
+      .click();
+    await expect(chat(page).getByRole("status")).toHaveText(
+      "Conversation deleted.",
+    );
+    await page.reload();
+    await expect(
+      chat(page).getByRole("button", { name: "Start chat" }),
+    ).toBeVisible();
+    await expect(chat(page)).not.toContainText("Hello there.");
+  });
+
+  test("a new tab starts from consent", async ({ page, context }) => {
+    await stubChatBackend(page);
+    await startChat(page);
+    const other = await context.newPage();
+    await other.goto("/?chat=1");
+    await expect(
+      chat(other).getByRole("button", { name: "Start chat" }),
+    ).toBeVisible();
+  });
+});
