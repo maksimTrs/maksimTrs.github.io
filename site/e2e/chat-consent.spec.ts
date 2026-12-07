@@ -49,6 +49,17 @@ test("reports a refused session and lets the visitor retry", async ({
   ).toBeEnabled();
 });
 
+test("a switched-off chat says 'temporarily unavailable' at Start chat", async ({
+  page,
+}) => {
+  await stubChatBackend(page, { sessionStatus: 503 });
+  await page.goto("/?chat=1");
+  await chat(page).getByRole("button", { name: "Start chat" }).click();
+  await expect(chat(page).getByRole("status")).toContainText(
+    "temporarily unavailable",
+  );
+});
+
 test("loads nothing from Turnstile without ?chat=1", async ({ page }) => {
   const seen = await stubChatBackend(page);
   await page.goto("/");

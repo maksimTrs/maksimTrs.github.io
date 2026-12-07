@@ -70,7 +70,10 @@ export async function stubChatBackend(
         })
       : route.fulfill({
           status: sessionStatus,
-          json: { error: "challenge failed" },
+          // 503 is the kill switch (`chat_enabled = off`), as the Worker answers it.
+          json: {
+            error: sessionStatus === 503 ? "unavailable" : "challenge failed",
+          },
         });
   });
   await page.route(CHAT, (route) => {

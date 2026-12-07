@@ -30,7 +30,14 @@ export type Opened =
   | { ok: true; events: Stream<Anthropic.RawMessageStreamEvent> }
   /** `paused`: a spend cap upstream (Console or Gateway) is used up. `billed`: the request may
    *  have reached the model before the failure, so the reserve can't be handed back. */
-  | { ok: false; reason: "paused" | "error"; billed: boolean; detail: string };
+  | {
+      ok: false;
+      reason: "paused" | "error";
+      billed: boolean;
+      /** HTTP status of the refusal, or `connection` when no answer came. */
+      status: number | "connection";
+      detail: string;
+    };
 
 /** Console: the workspace spend limit answers 400 with this message (docs, 2026-12-06). */
 const CONSOLE_LIMIT = "workspace API usage limits";
@@ -81,7 +88,13 @@ export async function openChat(
     return { ok: true, events };
   } catch (error) {
     if (error instanceof Anthropic.APIConnectionError) {
-      return { ok: false, reason: "error", billed: true, detail: "connection" };
+      return {
+        ok: false,
+        reason: "error",
+        billed: true,
+        status: "connection",
+        detail: "connection",
+      };
     }
     if (error instanceof Anthropic.APIError) {
       const text = error.apiMessage ?? "";
@@ -99,6 +112,7 @@ export async function openChat(
         ok: false,
         reason: paused ? "paused" : "error",
         billed: false,
+        status: error.status,
         // A Gateway-made body holds no visitor text, so it is safe to log whole.
         detail: fromGateway
           ? `status ${String(error.status)} from gateway: ${JSON.stringify(error.error ?? null).slice(0, 300)}`

@@ -30,6 +30,8 @@ export default defineConfig(async () => {
             ANTHROPIC_API_KEY: "test-anthropic-key",
             CF_AIG_TOKEN: "test-aig-token",
             CF_ACCOUNT_ID: "test-account",
+            TELEGRAM_BOT_TOKEN: "test-bot-token",
+            TELEGRAM_CHAT_ID: "4242",
           },
         },
       }),

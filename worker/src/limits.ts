@@ -9,6 +9,8 @@ const DAY_MS = 24 * HOUR_MS;
 export const MAX_MESSAGE_LENGTH = 500;
 
 export interface Limits {
+  /** The kill switch: `chat_enabled = on`. Any other value, or no row, closes the chat. */
+  chatEnabled: boolean;
   sessionMessagesPerHour: number;
   visitorMessagesPerDay: number;
   visitorSessionsPerHour: number;
@@ -16,7 +18,7 @@ export interface Limits {
   budgetMonthNusd: number;
 }
 
-const positiveInt = (value: string | undefined) => {
+export const positiveInt = (value: string | undefined) => {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;
 };
@@ -27,23 +29,33 @@ const usdToNusd = (value: string | undefined) => {
   return n > 0 ? n : null;
 };
 
-export async function readLimits(db: D1Database): Promise<Limits | null> {
+/** Every row of `settings` as key → value. */
+export async function readSettings(
+  db: D1Database,
+): Promise<Record<string, string | undefined>> {
   const { results } = await db
     .prepare("SELECT key, value FROM settings")
     .all<{ key: string; value: string }>();
-  const s = Object.fromEntries(results.map((r) => [r.key, r.value]));
-  const limits = {
+  return Object.fromEntries(results.map((r) => [r.key, r.value]));
+}
+
+export async function readLimits(db: D1Database): Promise<Limits | null> {
+  const s = await readSettings(db);
+  const thresholds = {
     sessionMessagesPerHour: positiveInt(s.session_messages_per_hour),
     visitorMessagesPerDay: positiveInt(s.visitor_messages_per_day),
     visitorSessionsPerHour: positiveInt(s.visitor_sessions_per_hour),
     budgetDayNusd: usdToNusd(s.budget_day_usd),
     budgetMonthNusd: usdToNusd(s.budget_month_usd),
   };
-  if (Object.values(limits).some((v) => v === null)) {
+  if (Object.values(thresholds).some((v) => v === null)) {
     console.error("limits: a threshold is missing or malformed in settings");
     return null;
   }
-  return limits as Limits;
+  return {
+    chatEnabled: s.chat_enabled === "on",
+    ...(thresholds as Omit<Limits, "chatEnabled">),
+  };
 }
 
 export type CounterResult =
@@ -95,7 +107,7 @@ export function ipPrefix(ip: string): string {
     .join(":");
 }
 
-/** The visitor's key: HMAC of IP prefix and user agent. D1 never sees either one. */
+/** The visitor's key: HMAC of the IP prefix. D1 never sees the address. */
 export async function visitorKey(
   salt: string,
   request: Request,

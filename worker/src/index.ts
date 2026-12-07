@@ -1,26 +1,31 @@
-// Chat backend. Order of checks for the API routes: Origin → secrets present →
-// method → session or Turnstile → thresholds in settings → rate limits → budget reserve.
+// Chat backend. Order of checks for the API routes: Origin → secrets present → method →
+// kill switch and thresholds in settings → session or Turnstile → rate limits → budget reserve.
 // The model is called only past all of them (PLAN section 4), and its answer is streamed back
 // as server-sent events: `text` chunks, then `done` (or `error` if the stream breaks).
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { Stream } from "@anthropic-ai/sdk/streaming";
-import { costOf, reserve, settle, type Reservation } from "./budget";
-import { logChat, type ChatOutcome } from "./events";
 import {
-  deleteConversation,
-  deleteExpired,
-  loadHistory,
-  saveTurn,
-} from "./history";
+  budgetExhausted,
+  checkBudget,
+  countStat,
+  telegramOf,
+  upstreamError,
+  type SpikeKind,
+  type Telegram,
+} from "./alerts";
+import { costOf, reserve, settle, type Reservation } from "./budget";
+import { hourly } from "./cron";
+import { logChat, type ChatOutcome } from "./events";
+import { deleteConversation, loadHistory, saveTurn } from "./history";
 import {
   consume,
-  deleteExpiredCounters,
   MAX_MESSAGE_LENGTH,
   readLimits,
   visitorKey,
   windows,
   type CounterResult,
+  type Limits,
 } from "./limits";
 import { emptyTally, openChat, tally, type Upstream } from "./model";
 import { CHAT_MODEL } from "./models";
@@ -32,7 +37,20 @@ interface Secrets {
   hmac: string;
   ipSalt: string;
   upstream: Upstream;
+  telegram: Telegram | null;
 }
+
+/** Counts a refusal for the hourly spike check, without holding up the answer. */
+const noteSpike = (env: Env, ctx: ExecutionContext, ...kinds: SpikeKind[]) => {
+  const now = Date.now();
+  ctx.waitUntil(
+    Promise.all(kinds.map((kind) => countStat(env.DB, kind, now))).catch(
+      (error: unknown) => {
+        console.error("alerts: spike counter not written", error);
+      },
+    ),
+  );
+};
 
 const API_ROUTES = new Set([
   "/api/session",
@@ -71,7 +89,9 @@ async function health(env: Env): Promise<Response> {
 async function startSession(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   secrets: Secrets,
+  limits: Limits,
   cors: HeadersInit,
 ): Promise<Response> {
   const body = await request
@@ -85,8 +105,6 @@ async function startSession(
   ) {
     return json({ error: "challenge required" }, 401, cors);
   }
-  const limits = await readLimits(env.DB);
-  if (!limits) return json({ error: "unavailable" }, 503, cors);
   const hostnames = new Set(
     [...allowedOrigins(env)].map((origin) => new URL(origin).hostname),
   );
@@ -98,8 +116,10 @@ async function startSession(
   );
   if (verdict === "unavailable")
     return json({ error: "challenge check unavailable" }, 502, cors);
-  if (verdict === "failed")
+  if (verdict === "failed") {
+    noteSpike(env, ctx, "spike_turnstile_fail");
     return json({ error: "challenge failed" }, 401, cors);
+  }
   const now = Date.now();
   const visitor = await visitorKey(secrets.ipSalt, request);
   const sessions = await consume(
@@ -109,7 +129,10 @@ async function startSession(
     limits.visitorSessionsPerHour,
     now,
   );
-  if (!sessions.ok) return rateLimited("visitor", sessions, cors);
+  if (!sessions.ok) {
+    noteSpike(env, ctx, "spike_sessions", "spike_429");
+    return rateLimited("visitor", sessions, cors);
+  }
   const { token: sessionToken, session } = await signSession(
     secrets.hmac,
     now,
@@ -160,6 +183,7 @@ async function chat(
   env: Env,
   ctx: ExecutionContext,
   secrets: Secrets,
+  limits: Limits,
   cors: HeadersInit,
 ): Promise<Response> {
   const now = Date.now();
@@ -172,9 +196,6 @@ async function chat(
     return json({ error: "message must be 1–500 characters" }, 400, cors);
   }
 
-  const limits = await readLimits(env.DB);
-  if (!limits) return json({ error: "unavailable" }, 503, cors);
-
   const perSession = await consume(
     env.DB,
     `session:${session.sid}`,
@@ -182,7 +203,10 @@ async function chat(
     limits.sessionMessagesPerHour,
     now,
   );
-  if (!perSession.ok) return rateLimited("session", perSession, cors);
+  if (!perSession.ok) {
+    noteSpike(env, ctx, "spike_429");
+    return rateLimited("session", perSession, cors);
+  }
   const visitor = await visitorKey(secrets.ipSalt, request);
   const perVisitor = await consume(
     env.DB,
@@ -191,13 +215,20 @@ async function chat(
     limits.visitorMessagesPerDay,
     now,
   );
-  if (!perVisitor.ok) return rateLimited("visitor", perVisitor, cors);
+  if (!perVisitor.ok) {
+    noteSpike(env, ctx, "spike_429");
+    return rateLimited("visitor", perVisitor, cors);
+  }
 
-  const reservation = await reserve(env.DB, now, {
+  const caps = {
     dayNusd: limits.budgetDayNusd,
     monthNusd: limits.budgetMonthNusd,
-  });
+  };
+  const reservation = await reserve(env.DB, now, caps);
   if (!reservation.ok) {
+    ctx.waitUntil(
+      budgetExhausted(env.DB, secrets.telegram, now, reservation.until),
+    );
     return json({ error: "paused", until: reservation.until }, 503, cors);
   }
   const started = Date.now();
@@ -221,6 +252,9 @@ async function chat(
       costNusd: cost,
       latencyMs: Date.now() - started,
     });
+    ctx.waitUntil(
+      upstreamError(env.DB, secrets.telegram, now, opened.status, paused),
+    );
     return paused
       ? json({ error: "paused", until: "month" }, 503, cors)
       : json({ error: "upstream error" }, 502, cors);
@@ -234,6 +268,8 @@ async function chat(
       sid: session.sid,
       question: message,
       started,
+      telegram: secrets.telegram,
+      caps,
     }),
   );
   return new Response(readable, {
@@ -255,6 +291,8 @@ async function relay(
     sid: string;
     question: string;
     started: number;
+    telegram: Telegram | null;
+    caps: { dayNusd: number; monthNusd: number };
   },
 ): Promise<void> {
   const encoder = new TextEncoder();
@@ -287,6 +325,11 @@ async function relay(
   // Without the final usage the output is unknown: keep the whole reserve as spent.
   const cost = counts.final ? costOf(counts.usage) : turn.reservation.amount;
   await settle(turn.db, turn.reservation, cost);
+  try {
+    await checkBudget(turn.db, turn.telegram, Date.now(), turn.caps);
+  } catch (error) {
+    console.error("alerts: budget check failed", error);
+  }
   if (outcome === "ok" && answer) {
     await saveTurn(turn.db, turn.sid, turn.question, answer, Date.now());
   }
@@ -369,14 +412,19 @@ async function api(
     hmac,
     ipSalt,
     upstream: { accountId, gatewayId, apiKey, gatewayToken },
+    telegram: telegramOf(env),
   };
-  if (pathname === "/api/session") {
-    return startSession(request, env, secrets, cors);
-  }
+  // Deleting stays possible while the chat is off: it is the visitor's right (PLAN section 6).
   if (pathname === "/api/conversation/delete") {
     return deleteChat(request, env, secrets, cors);
   }
-  return chat(request, env, ctx, secrets, cors);
+  // Kill switch first: no Turnstile, no counter, no model call while the chat is off.
+  const limits = await readLimits(env.DB);
+  if (!limits?.chatEnabled) return json({ error: "unavailable" }, 503, cors);
+  if (pathname === "/api/session") {
+    return startSession(request, env, ctx, secrets, limits, cors);
+  }
+  return chat(request, env, ctx, secrets, limits, cors);
 }
 
 export default {
@@ -392,17 +440,9 @@ export default {
     return json({ error: "not found" }, 404);
   },
 
-  // Daily cron (wrangler.jsonc `triggers`): conversation text older than 30 days and
-  // rate-limit counters past their window are removed.
+  // Hourly cron (wrangler.jsonc `triggers`): spike alerts; at 05:00 UTC the digest and the
+  // cleanup (src/cron.ts).
   async scheduled(controller, env, ctx): Promise<void> {
-    const now = controller.scheduledTime;
-    ctx.waitUntil(
-      Promise.all([
-        deleteExpired(env.DB, now),
-        deleteExpiredCounters(env.DB, now),
-      ]).then(([messages, counters]) => {
-        console.log(JSON.stringify({ event: "cleanup", messages, counters }));
-      }),
-    );
+    ctx.waitUntil(hourly(env, controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;
