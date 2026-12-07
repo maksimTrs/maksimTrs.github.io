@@ -36,6 +36,10 @@ export type Opened =
       billed: boolean;
       /** HTTP status of the refusal, or `connection` when no answer came. */
       status: number | "connection";
+      /** Who refused: the Gateway itself, Anthropic behind it, or nobody answered. */
+      source: "gateway" | "anthropic" | "network";
+      /** The refusal as the upstream worded it: holds no visitor text, safe for the owner. */
+      message: string;
       detail: string;
     };
 
@@ -93,6 +97,8 @@ export async function openChat(
         reason: "error",
         billed: true,
         status: "connection",
+        source: "network",
+        message: "",
         detail: "connection",
       };
     }
@@ -113,6 +119,10 @@ export async function openChat(
         reason: paused ? "paused" : "error",
         billed: false,
         status: error.status,
+        source: fromGateway ? "gateway" : "anthropic",
+        message: fromGateway
+          ? JSON.stringify(error.error ?? null).slice(0, 300)
+          : `${errorType(error.error)}: ${text}`,
         // A Gateway-made body holds no visitor text, so it is safe to log whole.
         detail: fromGateway
           ? `status ${String(error.status)} from gateway: ${JSON.stringify(error.error ?? null).slice(0, 300)}`
@@ -122,6 +132,10 @@ export async function openChat(
     throw error;
   }
 }
+
+/** `authentication_error`, `overloaded_error`… from an Anthropic error body. */
+const errorType = (body: unknown) =>
+  (body as { error?: { type?: string } } | null)?.error?.type ?? "error";
 
 /** Token counts so far: input from `message_start`, the final numbers from `message_delta`
  *  (cumulative). `final` is false until `message_delta` arrives: the output is unknown. */

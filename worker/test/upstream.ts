@@ -125,6 +125,7 @@ export interface SeenRequest {
 export interface SentAlert {
   chat_id: string;
   text: string;
+  parse_mode?: string;
 }
 
 /**

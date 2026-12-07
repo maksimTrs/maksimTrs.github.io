@@ -42,7 +42,9 @@ const millionNusd: GatewayHandler = () =>
   );
 
 let upstream: ReturnType<typeof stubUpstream>;
-const kinds = () => upstream.sent.map((m) => m.text.split(" ")[1]);
+/** The kind of each message sent: its second line is `<code>kind</code> · time`. */
+const kinds = () =>
+  upstream.sent.map((m) => /<code>([a-z0-9_]+)<\/code> ·/.exec(m.text)?.[1]);
 
 beforeEach(async () => {
   await seedSettings({
@@ -149,7 +151,9 @@ describe("budget alerts", () => {
 
     expect(kinds()).toEqual(["budget_day_50"]);
     expect(upstream.sent[0]?.chat_id).toBe("4242");
-    expect(upstream.sent[0]?.text).toContain("$0.005 of $0.010");
+    expect(upstream.sent[0]?.parse_mode).toBe("HTML");
+    expect(upstream.sent[0]?.text).toContain("$0.005 из $0.010 (50 %)");
+    expect(upstream.sent[0]?.text).toContain("вопросов сохранено: 5");
     await expectNoPersonalData();
   });
 
@@ -194,7 +198,11 @@ describe("upstream errors", () => {
     upstream = (vi.restoreAllMocks(), stubUpstream(revoked));
     for (let i = 0; i < 3; i++) expect((await ask()).status).toBe(502);
     await vi.waitFor(() => expect(kinds()).toEqual(["upstream_error"]));
-    expect(upstream.sent[0]?.text).toContain("401");
+    expect(upstream.sent[0]?.text).toContain("Anthropic, HTTP 401");
+    expect(upstream.sent[0]?.text).toContain(
+      "authentication_error: invalid x-api-key",
+    );
+    expect(upstream.sent[0]?.text).toContain("ANTHROPIC_API_KEY");
     await expectNoPersonalData();
   });
 });
@@ -285,7 +293,9 @@ describe("the hourly cron", () => {
     await run(now);
 
     expect(kinds()).toEqual(["spike_429"]);
-    expect(upstream.sent[0]?.text).toContain("21");
+    expect(upstream.sent[0]?.text).toContain("<b>21</b> (порог 20)");
+    // The three hours before it, oldest first: only the earlier spike_sessions row exists.
+    expect(upstream.sent[0]?.text).toContain("0 → 0 → 0");
     expect(await messageCount()).toBe(1); // no cleanup outside 05:00
   });
 
@@ -308,9 +318,9 @@ describe("the hourly cron", () => {
 
     expect(kinds()).toEqual(["daily_digest"]);
     const digest = upstream.sent[0]?.text ?? "";
-    expect(digest).toContain("429 answers 7");
-    expect(digest).toContain("Turnstile failures 1");
-    expect(digest).toContain("Chat: on");
+    expect(digest).toContain("ответов 429: 7");
+    expect(digest).toContain("отказов Turnstile: 1");
+    expect(digest).toContain("<b>Чат:</b> включён");
     expect(await messageCount()).toBe(0);
     const left = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM counters",
@@ -321,7 +331,7 @@ describe("the hourly cron", () => {
   it("the digest says when the chat is switched off", async () => {
     await seedSettings({ chat_enabled: "off" });
     await run(at(5));
-    expect(upstream.sent[0]?.text).toContain("Chat: off");
+    expect(upstream.sent[0]?.text).toContain("ВЫКЛЮЧЕН");
   });
 
   it("without spike thresholds the checks are skipped, the digest still goes", async () => {

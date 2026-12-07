@@ -8,10 +8,10 @@ import {
   hourOf,
   STAT_CAP,
   telegramOf,
-  usd,
   type SpikeKind,
   type Telegram,
 } from "./alerts";
+import * as text from "./alert-text";
 import { periodsAt } from "./budget";
 import { deleteExpired } from "./history";
 import {
@@ -25,14 +25,14 @@ export const DIGEST_HOUR_UTC = 5;
 
 /** Spike kind → the `settings` row with its threshold per hour (not in code: repo is public). */
 const SPIKES: Record<SpikeKind, { setting: string; label: string }> = {
-  spike_429: { setting: "alert_429_per_hour", label: "429 answers" },
+  spike_429: { setting: "alert_429_per_hour", label: "ответов 429" },
   spike_turnstile_fail: {
     setting: "alert_turnstile_fails_per_hour",
-    label: "Turnstile failures",
+    label: "отказов Turnstile",
   },
   spike_sessions: {
     setting: "alert_session_refusals_per_hour",
-    label: "session refusals",
+    label: "отказов в новой сессии",
   },
 };
 const SPIKE_KINDS = Object.keys(SPIKES) as SpikeKind[];
@@ -66,23 +66,41 @@ async function checkSpikes(
   settings: Record<string, string | undefined>,
   hourEnd: number,
 ): Promise<void> {
+  // The hour that ended and the three before it: the alert shows the trend.
+  const ends = [3, 2, 1, 0].map((i) => hourEnd - i * windows.hour);
+  const keys = SPIKE_KINDS.flatMap((kind) =>
+    ends.map((end) => `stat:${kind}:${String(end)}`),
+  );
   const counts = await db
-    .prepare("SELECT key, count FROM counters WHERE key IN (?, ?, ?)")
-    .bind(...SPIKE_KINDS.map((kind) => `stat:${kind}:${String(hourEnd)}`))
+    .prepare(
+      "SELECT key, count FROM counters WHERE key IN (SELECT value FROM json_each(?))",
+    )
+    .bind(JSON.stringify(keys))
     .all<{ key: string; count: number }>();
+  const countAt = (kind: SpikeKind, end: number) =>
+    counts.results.find((r) => r.key === `stat:${kind}:${String(end)}`)
+      ?.count ?? 0;
   for (const kind of SPIKE_KINDS) {
     const threshold = positiveInt(settings[SPIKES[kind].setting]);
     if (threshold === null) {
       console.error(`cron: ${SPIKES[kind].setting} is missing in settings`);
       continue;
     }
-    const count =
-      counts.results.find((r) => r.key.startsWith(`stat:${kind}:`))?.count ?? 0;
+    const count = countAt(kind, hourEnd);
     if (count <= threshold) continue;
-    await alert(db, telegram, hourEnd, kind, hourOf(hourEnd - 1), [
-      `${SPIKES[kind].label} in the last hour: ${capped(count)} (threshold ${String(threshold)}).`,
-      "Check D1 counters and AI Gateway logs; if it is an attack, switch the chat off.",
-    ]);
+    await alert(
+      db,
+      telegram,
+      hourEnd,
+      kind,
+      hourOf(hourEnd - 1),
+      text.spike(
+        kind,
+        capped(count),
+        threshold,
+        ends.slice(0, 3).map((end) => capped(countAt(kind, end))),
+      ),
+    );
   }
 }
 
@@ -125,11 +143,25 @@ async function digest(
     (stats?.results as { key: string; count: number }[])
       .filter((r) => r.key.startsWith(`stat:${kind}:`))
       .reduce((sum, r) => sum + r.count, 0);
-  const cap = (key: string) => settings[key] ?? "?";
-  await alert(db, telegram, now, "daily_digest", dayOf(now), [
-    `Spend ${dayOf(yesterday)}: ${usd(spent(day))} (day cap $${cap("budget_day_usd")}); month to date ${usd(spent(month))} (cap $${cap("budget_month_usd")}).`,
-    `Questions in the last 24 h: ${String((questions?.results[0] as { count: number } | undefined)?.count ?? 0)} (deleted conversations not counted).`,
-    `Last 24 h: ${SPIKE_KINDS.map((k) => `${SPIKES[k].label} ${String(total(k))}`).join(", ")}.`,
-    `Chat: ${settings.chat_enabled === "on" ? "on" : "off"}`,
-  ]);
+  await alert(
+    db,
+    telegram,
+    now,
+    "daily_digest",
+    dayOf(now),
+    text.digest({
+      day: dayOf(yesterday),
+      daySpent: spent(day),
+      dayCap: settings.budget_day_usd ?? "?",
+      monthSpent: spent(month),
+      monthCap: settings.budget_month_usd ?? "?",
+      questions:
+        (questions?.results[0] as { count: number } | undefined)?.count ?? 0,
+      spikes: SPIKE_KINDS.map((k) => ({
+        label: SPIKES[k].label,
+        total: total(k),
+      })),
+      chatOn: settings.chat_enabled === "on",
+    }),
+  );
 }
