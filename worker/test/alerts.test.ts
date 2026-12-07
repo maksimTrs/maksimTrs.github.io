@@ -63,6 +63,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Runs the hourly cron as Cloudflare schedules `0 * * * *`, and waits for it. */
+const runCron = async (scheduledTime: number) => {
+  const ctx = createExecutionContext();
+  await worker.scheduled(
+    createScheduledController({ scheduledTime, cron: "0 * * * *" }),
+    env,
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+};
+
 /** A chat question from the default visitor, read through to its end. */
 const ask = async (message = QUESTION) => {
   const res = await call(
@@ -245,21 +256,55 @@ describe("spike counters", () => {
       expect(await countOf("spike_turnstile_fail")).toBe(1),
     );
   });
+
+  describe("an alert the moment the threshold is crossed", () => {
+    // Threshold 2 per hour; the session allows one question, then every question is a 429.
+    beforeEach(async () => {
+      await seedSettings({
+        session_messages_per_hour: "1",
+        alert_429_per_hour: "2",
+      });
+    });
+    const refusals = async (token: string, n: number) => {
+      for (let i = 0; i < n; i++) {
+        expect((await call("/api/chat", chatRequest(token))).status).toBe(429);
+      }
+    };
+
+    it("goes with the refusal that crosses it, without waiting for the cron", async () => {
+      const token = await freshSession();
+      await call("/api/chat", chatRequest(token));
+      await refusals(token, 2);
+      await vi.waitFor(async () => expect(await countOf("spike_429")).toBe(2));
+      expect(upstream.sent).toHaveLength(0); // at the threshold: not over it yet
+
+      await refusals(token, 1);
+      await vi.waitFor(() => expect(kinds()).toEqual(["spike_429"]));
+      const text = upstream.sent[0]?.text ?? "";
+      expect(text).toContain("за текущий час");
+      expect(text).toContain("<b>3</b> (порог 2)");
+      await expectNoPersonalData();
+    });
+
+    it("is sent once per hour, by neither later refusals nor the cron", async () => {
+      const token = await freshSession();
+      await call("/api/chat", chatRequest(token));
+      await refusals(token, 3);
+      await vi.waitFor(() => expect(kinds()).toEqual(["spike_429"]));
+      await refusals(token, 3);
+      await vi.waitFor(async () => expect(await countOf("spike_429")).toBe(6));
+
+      await runCron(Math.ceil(Date.now() / HOUR_MS) * HOUR_MS);
+      expect(kinds()).toEqual(["spike_429"]);
+    });
+  });
 });
 
 describe("the hourly cron", () => {
   /** 2026-12-08 at `hour`:00 UTC, as Cloudflare schedules `0 * * * *`. */
   const at = (hour: number) => Date.UTC(2026, 11, 8, hour);
 
-  const run = async (scheduledTime: number) => {
-    const ctx = createExecutionContext();
-    await worker.scheduled(
-      createScheduledController({ scheduledTime, cron: "0 * * * *" }),
-      env,
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
-  };
+  const run = runCron;
 
   /** A counter row as the Worker writes it for the hour that ends at `end`. */
   const stat = (kind: string, end: number, count: number) =>

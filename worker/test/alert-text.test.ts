@@ -65,6 +65,7 @@ const ALL: [string, AlertText][] = [
     spike("spike_turnstile_fail", "100+", 20, ["0", "0", "100+"]),
   ],
   ["spike_sessions", spike("spike_sessions", "11", 10, ["1", "2", "11"])],
+  ["spike_429 live", spike("spike_429", "21", 20, ["0", "3", "5"], true)],
   ["digest on", digest(DIGEST)],
   ["digest off", digest({ ...DIGEST, chatOn: false })],
 ];

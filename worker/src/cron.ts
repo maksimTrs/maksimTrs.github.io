@@ -4,9 +4,9 @@
 
 import {
   alert,
+  cappedCount,
   dayOf,
   hourOf,
-  STAT_CAP,
   telegramOf,
   type SpikeKind,
   type Telegram,
@@ -18,24 +18,19 @@ import {
   deleteExpiredCounters,
   positiveInt,
   readSettings,
+  SPIKE_SETTINGS,
   windows,
 } from "./limits";
 
 export const DIGEST_HOUR_UTC = 5;
 
-/** Spike kind → the `settings` row with its threshold per hour (not in code: repo is public). */
-const SPIKES: Record<SpikeKind, { setting: string; label: string }> = {
-  spike_429: { setting: "alert_429_per_hour", label: "ответов 429" },
-  spike_turnstile_fail: {
-    setting: "alert_turnstile_fails_per_hour",
-    label: "отказов Turnstile",
-  },
-  spike_sessions: {
-    setting: "alert_session_refusals_per_hour",
-    label: "отказов в новой сессии",
-  },
+/** Spike kind → its name in the digest. */
+const SPIKE_LABELS: Record<SpikeKind, string> = {
+  spike_429: "ответов 429",
+  spike_turnstile_fail: "отказов Turnstile",
+  spike_sessions: "отказов в новой сессии",
 };
-const SPIKE_KINDS = Object.keys(SPIKES) as SpikeKind[];
+const SPIKE_KINDS = Object.keys(SPIKE_LABELS) as SpikeKind[];
 
 export async function hourly(env: Env, now: number): Promise<void> {
   const telegram = telegramOf(env);
@@ -81,9 +76,9 @@ async function checkSpikes(
     counts.results.find((r) => r.key === `stat:${kind}:${String(end)}`)
       ?.count ?? 0;
   for (const kind of SPIKE_KINDS) {
-    const threshold = positiveInt(settings[SPIKES[kind].setting]);
+    const threshold = positiveInt(settings[SPIKE_SETTINGS[kind]]);
     if (threshold === null) {
-      console.error(`cron: ${SPIKES[kind].setting} is missing in settings`);
+      console.error(`cron: ${SPIKE_SETTINGS[kind]} is missing in settings`);
       continue;
     }
     const count = countAt(kind, hourEnd);
@@ -96,15 +91,13 @@ async function checkSpikes(
       hourOf(hourEnd - 1),
       text.spike(
         kind,
-        capped(count),
+        cappedCount(count),
         threshold,
-        ends.slice(0, 3).map((end) => capped(countAt(kind, end))),
+        ends.slice(0, 3).map((end) => cappedCount(countAt(kind, end))),
       ),
     );
   }
 }
-
-const capped = (n: number) => (n >= STAT_CAP ? `${String(n)}+` : String(n));
 
 /** Yesterday's spend and refusals, month to date, and whether the chat is on. */
 async function digest(
@@ -158,7 +151,7 @@ async function digest(
       questions:
         (questions?.results[0] as { count: number } | undefined)?.count ?? 0,
       spikes: SPIKE_KINDS.map((k) => ({
-        label: SPIKES[k].label,
+        label: SPIKE_LABELS[k],
         total: total(k),
       })),
       chatOn: settings.chat_enabled === "on",
