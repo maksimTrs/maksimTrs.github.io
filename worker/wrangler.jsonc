@@ -1,0 +1,17 @@
+// The chat backend. Deployed by .github/workflows/deploy.yml (job `worker`) from main only.
+// Thresholds and the kill switch live in D1 (table `settings`), not here: this file is public.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-factory-chat",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-factory-chat",
+      "database_id": "f0d600a0-a90d-45d0-9862-1d347deb910b",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

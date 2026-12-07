@@ -51,3 +51,15 @@ repos:
         language: system
         files: ^site/
         pass_filenames: false
+      - id: prettier-worker
+        name: prettier (worker)
+        entry: npm --prefix worker run format --silent
+        language: system
+        files: ^worker/
+        pass_filenames: false
+      - id: eslint-worker
+        name: eslint (worker)
+        entry: npm --prefix worker run lint --silent
+        language: system
+        files: ^worker/
+        pass_filenames: false

@@ -60,6 +60,7 @@
         "ci.yml:lint",
         "ci.yml:test",
         "ci.yml:site",
+        "ci.yml:worker",
         "ci.yml:e2e",
         "ci.yml:lighthouse",
         "ci.yml:lighthouse-comment",
@@ -78,7 +79,7 @@
         { "text": "Lighthouse: every category at 90 or above", "status": "live" },
         { "text": "Secret scanning of every commit", "status": "live" },
         { "text": "This graph matches the real workflow jobs", "status": "live" },
-        { "text": "Worker unit tests", "status": "planned" }
+        { "text": "Worker unit tests in the Workers runtime", "status": "live" }
       ],
       "limits": [
         { "text": "Free for a public repo", "status": "live" },
@@ -140,17 +141,17 @@
       "ai": false,
       "status": "live",
       "runsOn": "ci",
-      "jobs": ["deploy.yml:build", "deploy.yml:deploy"],
+      "jobs": ["deploy.yml:build", "deploy.yml:deploy", "deploy.yml:worker"],
       "title": "Deploy — two targets",
       "what": "The static site goes to GitHub Pages; the chat backend goes to Cloudflare with wrangler from a protected environment.",
       "runs": [
         { "text": "GitHub Pages", "status": "live" },
-        { "text": "wrangler deploy · environment “production”", "status": "planned" }
+        { "text": "wrangler deploy · environment “production”", "status": "live" }
       ],
       "checks": [
         { "text": "Only from main, only after green CI", "status": "live" },
         { "text": "The CV PDF is printed from the page at build time", "status": "live" },
-        { "text": "Infrastructure described in wrangler.jsonc", "status": "planned" }
+        { "text": "Infrastructure described in wrangler.jsonc", "status": "live" }
       ],
       "limits": [
         { "text": "Free plans: over the limit means errors, never a bill", "status": "live" }
