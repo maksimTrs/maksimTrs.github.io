@@ -226,8 +226,7 @@ describe("upstream refusals", () => {
         { type: "error", error: { type: "error", message, ...extra } },
         { status, headers: { "request-id": "req_test" } },
       );
-  /** An error answer made by the Gateway itself: no Anthropic request id. The body of the
-   *  Settings → Limits spend cap is not documented; this Cloudflare-style one is a guess. */
+  /** An error answer made by the Gateway itself: no Anthropic request id. */
   const gatewayRefusal =
     (status: number, body: object): GatewayHandler =>
     () =>
@@ -255,9 +254,21 @@ describe("upstream refusals", () => {
     ],
     [
       "the Gateway spend limit of Settings → Limits (429)",
+      // The live Gateway's body (2026-12-07); rule id and limit replaced.
       gatewayRefusal(429, {
         success: false,
-        errors: [{ code: 2017, message: "Spend limit reached" }],
+        result: [],
+        messages: [],
+        error: [
+          {
+            code: 2045,
+            message:
+              "Spend limit exceeded: rule 'r1' (cost limit 1 per 2592000s, fixed) for anthropic anthropic/claude-haiku-5.5",
+          },
+        ],
+        name: "AiGatewayError",
+        httpCode: 429,
+        internalCode: 2045,
       }),
     ],
     [
