@@ -1,0 +1,804 @@
+---
+// "Ask about Maksim" (design/mockups: EditorialDesktop, ChatStates). Behind the CHAT_PUBLIC
+// flag: shown to everyone when it is on, otherwise only with `?chat=1`; with neither, a
+// static "Coming soon". The flag hides the chat, it does not protect the API.
+import { CHAT_PUBLIC } from "astro:env/client";
+
+const SUGGESTED = [
+  "What AI tooling did he build at JetBrains?",
+  "Was ist sein Tech-Stack?",
+  "How is this site tested?",
+];
+---
+
+<aside class="chat" aria-labelledby="chat-title" data-chat>
+  <div class="chat-head">
+    <h2 id="chat-title">Ask about Maksim</h2>
+    <span class="head-actions">
+      <span class="tag">AI · answers from the CV</span>
+      <button type="button" class="delete" data-chat-delete hidden>
+        Delete conversation
+      </button>
+      <button type="button" class="back" data-chat-back hidden>
+        ↙ Back to profile
+      </button>
+    </span>
+  </div>
+
+  <div class="chat-body" data-chat-placeholder hidden={CHAT_PUBLIC}>
+    <p>
+      An AI assistant that answers questions about Maksim’s experience — and
+      about how this site is built — is on its way.
+    </p>
+    <p class="soon">Coming soon</p>
+  </div>
+
+  <div class="chat-body" data-chat-gate hidden={!CHAT_PUBLIC}>
+    <p class="intro">
+      Ask anything about Maksim’s experience or how this site is built — in any
+      language.
+    </p>
+    <div class="notice">
+      <p>
+        <strong>You’re chatting with an AI assistant</strong> (Claude by
+        Anthropic), not with Maksim. Answers can be wrong — the CV is the source
+        of truth.
+      </p>
+      <p>
+        Your messages are processed by Anthropic and Cloudflare (USA) and stored
+        for 30 days to prevent abuse and improve answers. Please don’t share
+        personal data. Not for users under 16.
+      </p>
+    </div>
+    <button type="button" class="start" data-chat-start>
+      Start chat
+    </button>
+    <p class="note">
+      By clicking “Start chat” you agree to this.{" "}
+      <a href="/privacy">Privacy notice</a> · You can delete your conversation
+      at any time.
+    </p>
+    <!-- Turnstile draws its widget here, and only after the click. -->
+    <div data-chat-turnstile></div>
+    <p class="status" role="status" data-chat-status></p>
+  </div>
+
+  <div class="chat-body conversation" data-chat-conversation hidden>
+    <!-- aria-busy while an answer streams: screen readers read it once, when it is whole. -->
+    <div class="log" role="log" aria-label="Conversation" data-chat-log></div>
+    <p class="suggested-title" id="chat-suggested">
+      Suggested
+    </p>
+    <ul class="suggested" aria-labelledby="chat-suggested">
+      {SUGGESTED.map((question) => (
+        <li>
+          <button type="button" data-chat-suggest>
+            {question}
+          </button>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <form class="ask" data-chat-form hidden>
+    <label for="chat-input" class="visually-hidden">
+      Your question
+    </label>
+    <input
+      id="chat-input"
+      name="message"
+      autocomplete="off"
+      maxlength="500"
+      placeholder="Ask in any language…"
+      data-chat-input
+    />
+    <button type="submit" data-chat-send>
+      Send
+    </button>
+  </form>
+</aside>
+
+<script>
+  import { CHAT_API_URL, TURNSTILE_SITE_KEY } from "astro:env/client";
+  import {
+    availableIn,
+    parseEvents,
+    readSaved,
+    refusalFor,
+    UNAVAILABLE,
+    writeSaved,
+    type Refusal,
+    type SavedChat,
+  } from "../lib/chat";
+
+  // https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+  interface Turnstile {
+    render(
+      el: HTMLElement,
+      options: {
+        sitekey: string;
+        action: string;
+        callback: (token: string) => void;
+        "error-callback": () => void;
+      },
+    ): string;
+    remove(widgetId: string): void;
+  }
+  declare global {
+    interface Window {
+      turnstile?: Turnstile;
+    }
+  }
+
+  const TURNSTILE_SRC =
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  const DEFAULT_PLACEHOLDER = "Ask in any language…";
+
+  const $ = <T extends HTMLElement>(selector: string) => {
+    const el = document.querySelector<T>(selector);
+    if (!el) throw new Error(`chat: no ${selector}`);
+    return el;
+  };
+  const chat = $("[data-chat]");
+  const gate = $("[data-chat-gate]");
+  const conversation = $("[data-chat-conversation]");
+  const log = $("[data-chat-log]");
+  const form = $<HTMLFormElement>("[data-chat-form]");
+  const input = $<HTMLInputElement>("[data-chat-input]");
+  const send = $<HTMLButtonElement>("[data-chat-send]");
+  const start = $<HTMLButtonElement>("[data-chat-start]");
+  const status = $("[data-chat-status]");
+  const host = $("[data-chat-turnstile]");
+  const deleteButton = $<HTMLButtonElement>("[data-chat-delete]");
+  const back = $<HTMLButtonElement>("[data-chat-back]");
+  const suggestions = [
+    ...document.querySelectorAll<HTMLButtonElement>("[data-chat-suggest]"),
+  ];
+
+  if (new URLSearchParams(location.search).get("chat") === "1") {
+    $("[data-chat-placeholder]").hidden = true;
+    gate.hidden = false;
+  }
+
+  /** The session, kept in this tab's sessionStorage: a reload keeps the conversation, closing
+   *  the tab, the session's expiry or "Delete conversation" ends it. */
+  let session: SavedChat | null = null;
+  const storage = (() => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null; // storage blocked: the chat lasts until a reload
+    }
+  })();
+  const persist = () => {
+    if (storage) writeSaved(storage, session);
+  };
+  let busy = false;
+  let unlockTimer: number | undefined;
+
+  /** Loads Turnstile once. Nothing is fetched from Cloudflare before the click. */
+  let turnstileLoaded: Promise<Turnstile> | undefined;
+  function loadTurnstile(): Promise<Turnstile> {
+    turnstileLoaded ??= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SRC;
+      script.async = true;
+      script.onload = () =>
+        window.turnstile
+          ? resolve(window.turnstile)
+          : reject(new Error("Turnstile did not load"));
+      script.onerror = () => {
+        turnstileLoaded = undefined;
+        reject(new Error("Turnstile did not load"));
+      };
+      document.head.append(script);
+    });
+    return turnstileLoaded;
+  }
+
+  /** Solves the challenge; resolves with the one-time Turnstile token. */
+  async function solveChallenge(): Promise<string> {
+    const turnstile = await loadTurnstile();
+    return new Promise((resolve, reject) => {
+      const id = turnstile.render(host, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "start-chat",
+        callback: (value) => {
+          turnstile.remove(id);
+          resolve(value);
+        },
+        "error-callback": () => {
+          turnstile.remove(id);
+          reject(new Error("Turnstile challenge failed"));
+        },
+      });
+    });
+  }
+
+  const api = (path: string, body: unknown) =>
+    fetch(new URL(path, CHAT_API_URL), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(session ? { authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+
+  // --- Layout: widened over the profile on desktop, full screen on a phone ---------------
+
+  const phone = matchMedia("(max-width: 640px)");
+
+  function open() {
+    if (phone.matches) chat.dataset.fullscreen = "";
+    else chat.dataset.expanded = "";
+    back.hidden = false;
+    if (session && !session.open) {
+      session.open = true;
+      persist();
+    }
+  }
+
+  function close() {
+    delete chat.dataset.expanded;
+    delete chat.dataset.fullscreen;
+    back.hidden = true;
+    if (session?.open) {
+      session.open = false;
+      persist();
+    }
+  }
+
+  back.addEventListener("click", close);
+  input.addEventListener("focus", open);
+
+  // --- Consent → session -------------------------------------------------------------------
+
+  function showConversation() {
+    gate.hidden = true;
+    conversation.hidden = false;
+    form.hidden = false;
+    deleteButton.hidden = false;
+  }
+
+  function showGate(message = "") {
+    session = null;
+    persist();
+    log.replaceChildren();
+    conversation.hidden = true;
+    form.hidden = true;
+    deleteButton.hidden = true;
+    gate.hidden = false;
+    start.disabled = false;
+    status.textContent = message;
+    unlock();
+    close();
+  }
+
+  start.addEventListener("click", async () => {
+    start.disabled = true;
+    status.textContent = "Checking that you’re human…";
+    try {
+      const turnstileToken = await solveChallenge();
+      const res = await api("/api/session", { turnstileToken });
+      if (!res.ok) throw new Error(`session refused: ${String(res.status)}`);
+      const issued = (await res.json()) as { token: string; expiresAt: string };
+      session = {
+        token: issued.token,
+        expiresAt: Date.parse(issued.expiresAt),
+        open: false,
+        log: [],
+      };
+      persist();
+      status.textContent = "";
+      showConversation();
+      open();
+      input.focus();
+    } catch (error) {
+      console.warn("chat: could not start a session", error);
+      status.textContent = "Couldn’t start the chat. Please try again.";
+      start.disabled = false;
+    }
+  });
+
+  // --- Asking -------------------------------------------------------------------------------
+
+  type Kind = "question" | "answer" | Refusal["kind"];
+  const KINDS = new Set<string>([
+    "question",
+    "answer",
+    "rate-limited",
+    "paused",
+    "unavailable",
+    "too-long",
+  ]);
+
+  /** Keeps a finished message for the next reload. */
+  function remember(kind: Kind, text: string) {
+    if (!session) return;
+    session.log.push({ kind, text });
+    persist();
+  }
+
+  function bubble(kind: Kind, text = "", scroll = true) {
+    const p = document.createElement("p");
+    p.className = `msg ${kind}`;
+    // Plain text only: whatever the model writes never becomes markup.
+    p.textContent = text;
+    log.append(p);
+    if (scroll) p.scrollIntoView({ block: "nearest" });
+    return p;
+  }
+
+  /** A locked chat takes no question, typed or suggested. */
+  function setLocked(locked: boolean) {
+    input.disabled = locked;
+    send.disabled = locked;
+    for (const button of suggestions) button.disabled = locked;
+  }
+
+  function lock(placeholder: string, seconds?: number) {
+    setLocked(true);
+    input.placeholder = placeholder;
+    if (seconds === undefined) return;
+    const until = Date.now() + seconds * 1000;
+    unlockTimer = window.setInterval(() => {
+      const left = (until - Date.now()) / 1000;
+      if (left <= 0) unlock();
+      else input.placeholder = availableIn(left);
+    }, 15_000);
+  }
+
+  function unlock() {
+    window.clearInterval(unlockTimer);
+    setLocked(false);
+    input.placeholder = DEFAULT_PLACEHOLDER;
+  }
+
+  function refuse(refusal: Refusal) {
+    if (refusal.kind === "session") {
+      showGate(refusal.message);
+      return;
+    }
+    bubble(refusal.kind, refusal.message);
+    remember(refusal.kind, refusal.message);
+    if (refusal.lockedPlaceholder) {
+      lock(refusal.lockedPlaceholder, refusal.unlockAfter);
+    }
+  }
+
+  /** Streams the answer into `answer`; resolves false if the stream broke. */
+  async function stream(res: Response, answer: HTMLElement): Promise<boolean> {
+    const body = res.body;
+    if (!body) return false;
+    const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return false;
+      const parsed = parseEvents(buffer + value);
+      buffer = parsed.rest;
+      for (const { event, data } of parsed.events) {
+        if (event === "text" && typeof data.text === "string") {
+          answer.textContent += data.text;
+        } else if (event === "done") {
+          return true;
+        } else if (event === "error") {
+          return false;
+        }
+      }
+    }
+  }
+
+  async function ask(question: string) {
+    const message = question.trim();
+    if (!message || busy || !session) return;
+    busy = true;
+    send.disabled = true;
+    bubble("question", message);
+    remember("question", message);
+    input.value = "";
+    log.setAttribute("aria-busy", "true");
+    let failed: Refusal | null = null;
+    try {
+      const res = await api("/api/chat", { message });
+      if (
+        res.ok &&
+        res.headers.get("content-type")?.startsWith("text/event-stream")
+      ) {
+        const answer = bubble("answer");
+        answer.classList.add("streaming");
+        const finished = await stream(res, answer);
+        answer.classList.remove("streaming");
+        const text = answer.textContent;
+        if (!finished) failed = UNAVAILABLE;
+        else if (!text) answer.remove();
+        if (text) remember("answer", text);
+      } else {
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: unknown;
+          until?: unknown;
+        };
+        failed = refusalFor(res.status, body, res.headers.get("retry-after"));
+      }
+    } catch (error) {
+      console.warn("chat: the request failed", error);
+      failed = UNAVAILABLE;
+    } finally {
+      log.removeAttribute("aria-busy");
+      busy = false;
+      if (!input.disabled) send.disabled = false;
+    }
+    if (failed) refuse(failed);
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void ask(input.value);
+  });
+
+  for (const button of suggestions) {
+    button.addEventListener("click", () => {
+      open();
+      void ask(button.textContent);
+    });
+  }
+
+  // --- Delete conversation ------------------------------------------------------------------
+
+  deleteButton.addEventListener("click", async () => {
+    deleteButton.disabled = true;
+    try {
+      const res = await api("/api/conversation/delete", {});
+      if (res.ok) {
+        showGate("Conversation deleted.");
+      } else if (res.status === 401) {
+        showGate(
+          "Your session had ended, so it couldn’t be deleted here. Messages are removed after 30 days, or ask on LinkedIn.",
+        );
+      } else {
+        throw new Error(`delete refused: ${String(res.status)}`);
+      }
+    } catch (error) {
+      console.warn("chat: could not delete the conversation", error);
+      bubble(
+        "unavailable",
+        "Couldn’t delete the conversation. Please try again.",
+      );
+    } finally {
+      deleteButton.disabled = false;
+    }
+  });
+
+  // --- After a reload: the same conversation, laid out as the visitor left it -------------
+
+  if (storage && !gate.hidden) {
+    const saved = readSaved(storage, Date.now());
+    if (saved) {
+      for (const { kind, text } of saved.log) {
+        // Restored quietly: the page keeps the scroll the browser gives it.
+        if (KINDS.has(kind)) bubble(kind as Kind, text, false);
+      }
+      session = saved;
+      showConversation();
+      if (saved.open) open();
+    }
+  }
+
+  export {};
+</script>
+
+<style>
+  .chat {
+    flex: 1 1 380px;
+    min-width: 0;
+    border: 1px solid var(--color-text);
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    transition: flex-basis 0.4s ease;
+  }
+
+  /* Desktop: the chat takes the whole hero; Hero.astro hides the profile column. */
+  .chat[data-expanded] {
+    flex-basis: 100%;
+  }
+
+  .chat[data-expanded] .chat-body,
+  .chat[data-expanded] .ask {
+    padding-inline: 15%;
+  }
+
+  .chat[data-expanded] .conversation {
+    min-height: 520px;
+  }
+
+  /* Phone: full screen while asking; the keyboard shrinks the dynamic viewport, not the log. */
+  .chat[data-fullscreen] {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    height: 100dvh;
+    border: 0;
+  }
+
+  .chat[data-fullscreen] .conversation {
+    overflow-y: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chat {
+      transition: none;
+    }
+  }
+
+  .chat-head {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--color-line-soft);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .tag {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .delete {
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: #b42318;
+    font: 13px var(--font-body);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .back {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--color-text);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: 500 12px var(--font-display);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .chat-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex-grow: 1;
+  }
+
+  .intro {
+    color: var(--color-text);
+  }
+
+  .notice {
+    border-left: 2px solid var(--color-accent);
+    padding-left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .notice p {
+    font-size: 13px;
+  }
+
+  .notice strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .start {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0 24px;
+    border: 0;
+    background: var(--color-text);
+    color: #fff;
+    font: 500 14px var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .start:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .note,
+  .status {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .note a {
+    color: var(--color-accent);
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Messages are created by the script, so they carry no scoped attribute: :global. */
+  .log :global(.msg) {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .log :global(.question) {
+    align-self: flex-end;
+    max-width: 85%;
+    background: #f2f4f7;
+    padding: 12px 14px;
+    color: var(--color-text);
+  }
+
+  .log :global(.answer),
+  .log :global(.rate-limited),
+  .log :global(.paused),
+  .log :global(.unavailable),
+  .log :global(.too-long) {
+    max-width: 92%;
+    border-left: 2px solid var(--color-accent);
+    padding-left: 14px;
+    color: #2a2f36;
+  }
+
+  .log :global(.rate-limited),
+  .log :global(.too-long) {
+    border-left-color: #a15c00;
+  }
+
+  .log :global(.paused),
+  .log :global(.unavailable) {
+    border-left-color: #b42318;
+  }
+
+  .log :global(.streaming)::after {
+    content: "▍";
+    color: var(--color-accent);
+  }
+
+  .suggested-title {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+  }
+
+  .suggested {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .suggested button {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    text-align: left;
+    border: 1px solid var(--color-line);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: 14px var(--font-body);
+    cursor: pointer;
+  }
+
+  .suggested button:disabled {
+    color: var(--color-text-secondary);
+    cursor: not-allowed;
+  }
+
+  .suggested button:hover:enabled {
+    border-color: var(--color-accent);
+  }
+
+  .ask {
+    padding: 16px 20px;
+    border-top: 1px solid var(--color-line-soft);
+    display: flex;
+    gap: 8px;
+  }
+
+  .ask input {
+    flex-grow: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--color-line);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: 15px var(--font-body);
+  }
+
+  .ask input:disabled {
+    background: #f7f8fa;
+  }
+
+  .ask button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    background: var(--color-text);
+    color: #fff;
+    font: 500 14px var(--font-display);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .ask button:disabled {
+    background: var(--color-line);
+    cursor: not-allowed;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* `display: flex` above would override the hidden attribute. */
+  .chat-body[hidden],
+  .ask[hidden],
+  button[hidden] {
+    display: none;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  .soon {
+    font-family: var(--font-display);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+</style>

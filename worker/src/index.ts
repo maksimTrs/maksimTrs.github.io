@@ -1,4 +1,4 @@
-// Chat backend. Order of checks for /api/session and /api/chat: Origin → secrets present →
+// Chat backend. Order of checks for the API routes: Origin → secrets present →
 // method → session or Turnstile → thresholds in settings → rate limits → budget reserve.
 // The model is called only past all of them (PLAN section 4), and its answer is streamed back
 // as server-sent events: `text` chunks, then `done` (or `error` if the stream breaks).
@@ -7,9 +7,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Stream } from "@anthropic-ai/sdk/streaming";
 import { costOf, reserve, settle, type Reservation } from "./budget";
 import { logChat, type ChatOutcome } from "./events";
-import { loadHistory, saveTurn } from "./history";
+import {
+  deleteConversation,
+  deleteExpired,
+  loadHistory,
+  saveTurn,
+} from "./history";
 import {
   consume,
+  deleteExpiredCounters,
   MAX_MESSAGE_LENGTH,
   readLimits,
   visitorKey,
@@ -28,7 +34,11 @@ interface Secrets {
   upstream: Upstream;
 }
 
-const API_ROUTES = new Set(["/api/session", "/api/chat"]);
+const API_ROUTES = new Set([
+  "/api/session",
+  "/api/chat",
+  "/api/conversation/delete",
+]);
 
 const json = (
   body: unknown,
@@ -118,6 +128,26 @@ const rateLimited = (
     "retry-after": String(result.retryAfterSeconds),
   });
 
+/** The session in `Authorization: Bearer <token>`, or null if absent, forged or expired. */
+async function sessionOf(request: Request, hmac: string, now: number) {
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
+  return token ? verifySession(hmac, token, now) : null;
+}
+
+/** "Delete conversation": removes every stored record of the session (PLAN section 6). */
+async function deleteChat(
+  request: Request,
+  env: Env,
+  secrets: Secrets,
+  cors: HeadersInit,
+): Promise<Response> {
+  const session = await sessionOf(request, secrets.hmac, Date.now());
+  if (!session) return json({ error: "session required" }, 401, cors);
+  const deleted = await deleteConversation(env.DB, session.sid);
+  return json({ deleted }, 200, cors);
+}
+
 async function chat(
   request: Request,
   env: Env,
@@ -126,9 +156,7 @@ async function chat(
   cors: HeadersInit,
 ): Promise<Response> {
   const now = Date.now();
-  const auth = request.headers.get("authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
-  const session = token ? await verifySession(secrets.hmac, token, now) : null;
+  const session = await sessionOf(request, secrets.hmac, now);
   if (!session) return json({ error: "session required" }, 401, cors);
 
   const body = await request.json<{ message?: unknown }>().catch(() => null);
@@ -283,7 +311,12 @@ async function api(
   if (!origin || !allowedOrigins(env).has(origin)) {
     return json({ error: "origin not allowed" }, 403);
   }
-  const cors = { "access-control-allow-origin": origin, vary: "Origin" };
+  const cors = {
+    "access-control-allow-origin": origin,
+    // The rate-limit answer carries the wait; the page shows it as a timer.
+    "access-control-expose-headers": "retry-after",
+    vary: "Origin",
+  };
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -330,9 +363,13 @@ async function api(
     ipSalt,
     upstream: { accountId, gatewayId, apiKey, gatewayToken },
   };
-  return pathname === "/api/session"
-    ? startSession(request, env, secrets, cors)
-    : chat(request, env, ctx, secrets, cors);
+  if (pathname === "/api/session") {
+    return startSession(request, env, secrets, cors);
+  }
+  if (pathname === "/api/conversation/delete") {
+    return deleteChat(request, env, secrets, cors);
+  }
+  return chat(request, env, ctx, secrets, cors);
 }
 
 export default {
@@ -346,5 +383,19 @@ export default {
       return health(env);
     }
     return json({ error: "not found" }, 404);
+  },
+
+  // Daily cron (wrangler.jsonc `triggers`): conversation text older than 30 days and
+  // rate-limit counters past their window are removed.
+  async scheduled(controller, env, ctx): Promise<void> {
+    const now = controller.scheduledTime;
+    ctx.waitUntil(
+      Promise.all([
+        deleteExpired(env.DB, now),
+        deleteExpiredCounters(env.DB, now),
+      ]).then(([messages, counters]) => {
+        console.log(JSON.stringify({ event: "cleanup", messages, counters }));
+      }),
+    );
   },
 } satisfies ExportedHandler<Env>;

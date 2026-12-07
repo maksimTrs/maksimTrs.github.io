@@ -142,7 +142,7 @@ const { pipeline, architecture } = Astro.props;
   for (const link of document.querySelectorAll('a[href="#project"]')) {
     link.addEventListener("click", () => setOpen(true));
   }
-  if (location.hash === "#project") setOpen(true);
+  // Collapsed on every load (PLAN, design): neither a reload nor a /#project link opens it.
 
   body.addEventListener("click", (event) => {
     const target = (event.target as Element).closest<HTMLElement>(
