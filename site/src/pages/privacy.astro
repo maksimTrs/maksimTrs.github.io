@@ -79,6 +79,10 @@ const UPDATED = "7 December 2026";
       <li>Questions and answers: 30 days, then deleted automatically.</li>
       <li>Hashed IP: deleted within two days, once the limit window ends.</li>
       <li>
+        Request metadata (no text): kept in a rolling log of recent requests;
+        the oldest entries are deleted automatically.
+      </li>
+      <li>
         Questions with personal details removed may be kept without a time
         limit, to test the quality of the chat’s answers.
       </li>
