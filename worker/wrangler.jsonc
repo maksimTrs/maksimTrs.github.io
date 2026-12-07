@@ -23,10 +23,14 @@
       "IP_HASH_SALT",
       "ANTHROPIC_API_KEY",
       "CF_AIG_TOKEN",
+      // Owner alerts (src/alerts.ts): the bot from @BotFather and the owner's chat with it.
+      "TELEGRAM_BOT_TOKEN",
+      "TELEGRAM_CHAT_ID",
     ],
   },
-  // Daily cleanup: conversation text older than 30 days, ended rate-limit windows.
-  "triggers": { "crons": ["0 3 * * *"] },
+  // One hourly trigger (Workers Free: 5 per account): spike alerts every hour; at 05:00 UTC
+  // the daily digest, then the cleanup of text older than 30 days and ended counters.
+  "triggers": { "crons": ["0 * * * *"] },
   // The CV and the model config are bundled as text (src/prompt.ts, src/models.ts).
   "rules": [
     { "type": "Text", "globs": ["**/*.md", "**/*.yaml"], "fallthrough": true },

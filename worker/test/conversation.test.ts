@@ -4,11 +4,12 @@ import {
   createScheduledController,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { verifySession } from "../src/session";
 import { call, post, SITE } from "./call";
 import { DEFAULT_IP, freshSession, visitorOf } from "./fixtures";
+import { stubUpstream } from "./upstream";
 
 // The visitor's control over stored text (PLAN section 6): "Delete conversation" removes every
 // record of the session, and nothing is kept longer than 30 days.
@@ -91,9 +92,22 @@ describe("POST /api/conversation/delete", () => {
   });
 });
 
-describe("the daily cleanup (cron)", () => {
+describe("the daily cleanup (cron at 05:00 UTC)", () => {
+  // The cleanup runs after the daily digest, which goes to Telegram (stubbed).
+  beforeEach(() => {
+    stubUpstream();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  /** 05:00 UTC today: the hour of the digest and the cleanup. */
+  const fiveUtc = () => {
+    const d = new Date();
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5);
+  };
+
   it("deletes records older than 30 days and keeps younger ones", async () => {
-    const now = Date.now();
+    const now = fiveUtc();
     const sid = await sidOf(await freshSession());
     await store(sid, "31 days old", now - 31 * DAY_MS);
     await store(sid, "29 days old", now - 29 * DAY_MS);
@@ -101,7 +115,7 @@ describe("the daily cleanup (cron)", () => {
 
     const ctx = createExecutionContext();
     await worker.scheduled(
-      createScheduledController({ scheduledTime: now, cron: "0 3 * * *" }),
+      createScheduledController({ scheduledTime: now, cron: "0 * * * *" }),
       env,
       ctx,
     );
@@ -111,7 +125,7 @@ describe("the daily cleanup (cron)", () => {
   });
 
   it("deletes rate-limit counters whose window has ended", async () => {
-    const now = Date.now();
+    const now = fiveUtc();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM counters"),
       env.DB.prepare(

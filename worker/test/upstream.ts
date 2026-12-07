@@ -9,6 +9,10 @@ export const SITEVERIFY =
 export const GATEWAY_MESSAGES =
   "https://gateway.ai.cloudflare.com/v1/test-account/ai-factory-chat/anthropic/v1/messages";
 
+/** Telegram sendMessage with the fixture bot token (vitest.config.ts). */
+export const TELEGRAM_SEND =
+  "https://api.telegram.org/bottest-bot-token/sendMessage";
+
 export const SITEVERIFY_PASSED = {
   success: true,
   hostname: "maksimtrs.github.io",
@@ -117,14 +121,21 @@ export interface SeenRequest {
   body: Record<string, unknown>;
 }
 
+/** A Telegram message as the Worker sent it. */
+export interface SentAlert {
+  chat_id: string;
+  text: string;
+}
+
 /**
- * Routes outbound fetches: siteverify passes, the gateway answers with `gateway`.
- * Returns the gateway requests seen, in order.
+ * Routes outbound fetches: siteverify passes, the gateway answers with `gateway`, Telegram
+ * accepts. Returns the gateway requests and the Telegram messages seen, in order.
  */
 export function stubUpstream(
   gateway: GatewayHandler = () => sse(answerEvents(["Hello", " there."])),
 ) {
   const seen: SeenRequest[] = [];
+  const sent: SentAlert[] = [];
   const spy = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
@@ -137,9 +148,13 @@ export function stubUpstream(
         });
         return gateway(request);
       }
+      if (request.url === TELEGRAM_SEND) {
+        sent.push(await request.json());
+        return Response.json({ ok: true });
+      }
       throw new Error(`unexpected outbound fetch: ${request.url}`);
     });
-  return { spy, seen };
+  return { spy, seen, sent };
 }
 
 /** The `i`-th gateway request; fails the test if there was none. */

@@ -281,6 +281,12 @@ const SUGGESTED = [
     try {
       const turnstileToken = await solveChallenge();
       const res = await api("/api/session", { turnstileToken });
+      if (res.status === 503) {
+        // Switched off or misconfigured (state 06): "try again" would not help now.
+        status.textContent = UNAVAILABLE.message;
+        start.disabled = false;
+        return;
+      }
       if (!res.ok) throw new Error(`session refused: ${String(res.status)}`);
       const issued = (await res.json()) as { token: string; expiresAt: string };
       session = {
