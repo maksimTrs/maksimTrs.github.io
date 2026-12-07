@@ -31,3 +31,30 @@ export async function saveTurn(
     insert.bind(sid, "assistant", answer, now),
   ]);
 }
+
+/** "Delete conversation": every record of the session. Returns how many were removed. */
+export async function deleteConversation(
+  db: D1Database,
+  sid: string,
+): Promise<number> {
+  const result = await db
+    .prepare("DELETE FROM messages WHERE sid = ?")
+    .bind(sid)
+    .run();
+  return result.meta.changes;
+}
+
+/** How long conversation text is kept (PLAN section 6, stated on /privacy). */
+export const RETENTION_MS = 30 * 24 * 60 * 60_000;
+
+/** The daily cleanup: removes records older than RETENTION_MS. Returns how many. */
+export async function deleteExpired(
+  db: D1Database,
+  now: number,
+): Promise<number> {
+  const result = await db
+    .prepare("DELETE FROM messages WHERE created_at < ?")
+    .bind(now - RETENTION_MS)
+    .run();
+  return result.meta.changes;
+}
