@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { verifySession } from "../src/session";
 import { call, post, SITE } from "./call";
-import { freshSession } from "./fixtures";
+import { DEFAULT_IP, freshSession, visitorOf } from "./fixtures";
 
 // The visitor's control over stored text (PLAN section 6): "Delete conversation" removes every
 // record of the session, and nothing is kept longer than 30 days.
@@ -16,7 +16,12 @@ import { freshSession } from "./fixtures";
 const DAY_MS = 24 * 60 * 60_000;
 
 const sidOf = async (token: string) => {
-  const session = await verifySession(env.SESSION_HMAC_KEY, token, Date.now());
+  const session = await verifySession(
+    env.SESSION_HMAC_KEY,
+    token,
+    Date.now(),
+    await visitorOf(DEFAULT_IP),
+  );
   if (!session) throw new Error("fixture token does not verify");
   return session.sid;
 };
@@ -44,7 +49,10 @@ describe("POST /api/conversation/delete", () => {
     post(
       "/api/conversation/delete",
       {},
-      token ? { authorization: `Bearer ${token}` } : {},
+      {
+        "cf-connecting-ip": DEFAULT_IP,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
     );
 
   it("deletes every record of the session and nothing of others", async () => {

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { visitorKey } from "../src/limits";
 import { signSession } from "../src/session";
 import { SITE } from "./call";
 
@@ -26,8 +27,20 @@ export async function seedSettings(
   ]);
 }
 
-export const freshSession = async () =>
-  (await signSession(env.SESSION_HMAC_KEY, Date.now())).token;
+/** The address of requests that name none (chatRequest's default). */
+export const DEFAULT_IP = "198.51.100.7";
+
+/** The visitor key the Worker derives for `ip`. */
+export const visitorOf = (ip: string) =>
+  visitorKey(
+    env.IP_HASH_SALT,
+    new Request("https://worker.test", { headers: { "cf-connecting-ip": ip } }),
+  );
+
+/** A session token as /api/session issues it to `ip`: it works from that address only. */
+export const freshSession = async (ip = DEFAULT_IP) =>
+  (await signSession(env.SESSION_HMAC_KEY, Date.now(), await visitorOf(ip)))
+    .token;
 
 let visitorSeq = 0;
 /** A distinct visitor (IP) per call, so tests don't share visitor counters. */
@@ -36,11 +49,7 @@ export const newVisitorIp = () => `203.0.113.${++visitorSeq}`;
 /** POST /api/chat as a browser on the site would send it. */
 export function chatRequest(
   token: string,
-  {
-    ip = "198.51.100.7",
-    message = "What does Maksim do?",
-    ua = "test-agent",
-  } = {},
+  { ip = DEFAULT_IP, message = "What does Maksim do?", ua = "test-agent" } = {},
 ): RequestInit {
   return {
     method: "POST",

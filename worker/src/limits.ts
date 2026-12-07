@@ -100,8 +100,8 @@ export async function visitorKey(
   salt: string,
   request: Request,
 ): Promise<string> {
+  // The address alone: a client picks its user agent, so it would make a new visitor at will.
   const ip = ipPrefix(request.headers.get("cf-connecting-ip") ?? "unknown");
-  const ua = request.headers.get("user-agent") ?? "";
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(salt),
@@ -112,7 +112,7 @@ export async function visitorKey(
   const mac = await crypto.subtle.sign(
     "HMAC",
     key,
-    new TextEncoder().encode(`${ip}|${ua}`),
+    new TextEncoder().encode(ip),
   );
   return new Uint8Array(mac).toBase64({
     alphabet: "base64url",
