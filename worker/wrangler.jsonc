@@ -6,6 +6,13 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
+  "vars": {
+    // Browser origins allowed to call /api/session and /api/chat (comma-separated). A filter
+    // for browsers, not a defence: curl sets any Origin. `npm run dev` adds localhost.
+    "ALLOWED_ORIGINS": "https://maksimtrs.github.io",
+  },
+  // Set with `wrangler secret put`; the Worker refuses every API call while one is missing.
+  "secrets": { "required": ["TURNSTILE_SECRET", "SESSION_HMAC_KEY"] },
   "d1_databases": [
     {
       "binding": "DB",

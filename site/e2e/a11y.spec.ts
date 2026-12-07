@@ -35,3 +35,9 @@ test("Under the hood, open, has no WCAG A/AA violations", async ({ page }) => {
   await page.locator("[data-node]").first().click();
   await expectNoViolations(page);
 });
+
+// The consent screen is hidden without ?chat=1, so axe would skip it on "/".
+test("chat consent screen has no WCAG A/AA violations", async ({ page }) => {
+  await page.goto("/?chat=1");
+  await expectNoViolations(page);
+});

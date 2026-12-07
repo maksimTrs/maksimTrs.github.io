@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --var ALLOWED_ORIGINS:http://localhost:4321",
     "check": "wrangler types && tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
