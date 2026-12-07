@@ -1,11 +1,23 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { readFile } from "node:fs/promises";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/** wrangler.jsonc bundles *.md and *.yaml as text modules (`rules`); Vite needs the same. */
+const textModules: Plugin = {
+  name: "text-modules",
+  enforce: "pre",
+  async load(id) {
+    if (!/\.(md|yaml)$/.test(id)) return null;
+    return `export default ${JSON.stringify(await readFile(id, "utf8"))};`;
+  },
+};
 
 // Tests run inside workerd with a local D1 per test file; migrations are the real ones.
 export default defineConfig(async () => {
   const migrations = await readD1Migrations("./migrations");
   return {
     plugins: [
+      textModules,
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
@@ -15,6 +27,9 @@ export default defineConfig(async () => {
             TURNSTILE_SECRET: "test-turnstile-secret",
             SESSION_HMAC_KEY: "test-session-hmac-key",
             IP_HASH_SALT: "test-ip-hash-salt",
+            ANTHROPIC_API_KEY: "test-anthropic-key",
+            CF_AIG_TOKEN: "test-aig-token",
+            CF_ACCOUNT_ID: "test-account",
           },
         },
       }),

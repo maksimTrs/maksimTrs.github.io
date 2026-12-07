@@ -1,9 +1,11 @@
+import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { signSession } from "../src/session";
 import { post, SITE } from "./call";
 import { seedSettings } from "./fixtures";
+import { stubUpstream } from "./upstream";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const passed = {
@@ -82,7 +84,7 @@ describe("POST /api/session", () => {
   });
 });
 
-describe("POST /api/chat (stub until stage 3.4)", () => {
+describe("POST /api/chat sessions", () => {
   const chat = (token?: string) =>
     post(
       "/api/chat",
@@ -117,12 +119,15 @@ describe("POST /api/chat (stub until stage 3.4)", () => {
     expect((await chat(old.token)).status).toBe(401);
   });
 
-  it("accepts a fresh session (501 until the model is wired)", async () => {
+  it("accepts a fresh session", async () => {
     siteverify(passed);
     const { token } = await (await startSession()).json<{ token: string }>();
+    fetchSpy.mockRestore();
+    stubUpstream();
     const res = await chat(token);
-    expect(res.status).toBe(501);
-    expect(fetchSpy).toHaveBeenCalledTimes(1); // siteverify only, no model call
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    await res.text();
   });
 });
 
@@ -137,15 +142,24 @@ describe("fail-closed secrets", () => {
       },
     );
 
-  it.each(["TURNSTILE_SECRET", "SESSION_HMAC_KEY", "IP_HASH_SALT"])(
-    "answers 503 when %s is not set, without calling siteverify",
+  it.each([
+    "TURNSTILE_SECRET",
+    "SESSION_HMAC_KEY",
+    "IP_HASH_SALT",
+    "ANTHROPIC_API_KEY",
+    "CF_AIG_TOKEN",
+    "CF_ACCOUNT_ID",
+    "AI_GATEWAY_ID",
+  ])(
+    "answers 503 when %s is not set, without any outbound call",
     async (secret) => {
       siteverify(passed);
       for (const path of ["/api/session", "/api/chat"]) {
-        const res = await worker.fetch(request(path), {
-          ...env,
-          [secret]: "",
-        });
+        const res = await worker.fetch(
+          request(path),
+          { ...env, [secret]: "" },
+          createExecutionContext(),
+        );
         expect(res.status, path).toBe(503);
       }
       expect(fetchSpy).not.toHaveBeenCalled();

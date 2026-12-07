@@ -1,0 +1,20 @@
+// One structured log line per chat call: numbers only, never the text of a message (PLAN
+// section 6). Stage 4 sends the same fields as a trace span; test/events.test.ts holds the shape.
+import type { Usage } from "./budget";
+
+export type ChatOutcome = "ok" | "paused" | "upstream_error" | "stream_error";
+
+export interface ChatEvent {
+  event: "chat";
+  model: string;
+  outcome: ChatOutcome;
+  /** Why the model stopped (`end_turn`, `max_tokens`, `refusal`…), when it got that far. */
+  stopReason: string | null;
+  usage: Usage | null;
+  costNusd: number;
+  latencyMs: number;
+}
+
+export const logChat = (event: ChatEvent) => {
+  console.log(JSON.stringify(event));
+};

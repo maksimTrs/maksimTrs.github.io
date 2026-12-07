@@ -2,13 +2,34 @@
 // is called, in one statement over both the day and the month row, so parallel requests
 // cannot overspend between "check" and "book".
 
-/** Claude Haiku 5.5 prices, nano-dollars per token (docs, checked 2026-12-06). */
-const PRICE_NUSD = { input: 100, cacheWrite: 125, output: 500 } as const;
+/** Claude Haiku 5.5 prices, nano-dollars per token, prompts up to 100K tokens (docs, checked
+ *  2026-12-06): input $0.10 / 1M, 5-minute cache write ×1.25, cache read ×0.1, output $0.50. */
+const PRICE_NUSD = {
+  input: 100,
+  cacheWrite: 125,
+  cacheRead: 10,
+  output: 500,
+} as const;
+
+/** Token counts of one call, as the API reports them in `usage`. */
+export interface Usage {
+  input: number;
+  cacheWrite: number;
+  cacheRead: number;
+  output: number;
+}
+
+/** What a call cost, in nano-dollars. */
+export const costOf = (usage: Usage) =>
+  usage.input * PRICE_NUSD.input +
+  usage.cacheWrite * PRICE_NUSD.cacheWrite +
+  usage.cacheRead * PRICE_NUSD.cacheRead +
+  usage.output * PRICE_NUSD.output;
 
 /** Output cap of one answer (`max_tokens`). */
 export const MAX_OUTPUT_TOKENS = 400;
-/** Upper bound of one prompt: system prompt + 6 history turns + the message. The prompt
- *  builder (stage 3.4) must stay under it, or the reserve would undercount. */
+/** Upper bound of one prompt: system prompt + history turns + the message. test/prompt.test.ts
+ *  keeps the prompt under it, or the reserve would undercount. */
 export const MAX_INPUT_TOKENS = 8_000;
 
 /** Worst case of one call: the whole input billed as a cache write, the full output. */
