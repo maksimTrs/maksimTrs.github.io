@@ -285,6 +285,17 @@ test.describe("hero", () => {
     ).toBeInViewport();
   });
 
+  test("a reload after opening starts collapsed again", async ({ page }) => {
+    await hero(page)
+      .getByRole("link", { name: /under the hood · how this site is built/i })
+      .click();
+    await expect(body(page)).toBeVisible();
+    await page.reload();
+    await expect(body(page)).toBeHidden();
+    await page.goto("/#project");
+    await expect(body(page)).toBeHidden();
+  });
+
   test("mini pipeline follows pipeline.json, planned stages marked", async ({
     page,
   }) => {
