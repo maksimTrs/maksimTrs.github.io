@@ -1,8 +1,13 @@
 // Chat backend. Order of checks for /api/session and /api/chat: Origin → secrets present →
 // method → session or Turnstile → thresholds in settings → rate limits → budget reserve.
-// The model is called only past all of them (PLAN section 4).
+// The model is called only past all of them (PLAN section 4), and its answer is streamed back
+// as server-sent events: `text` chunks, then `done` (or `error` if the stream breaks).
 
-import { reserve, settle } from "./budget";
+import Anthropic from "@anthropic-ai/sdk";
+import type { Stream } from "@anthropic-ai/sdk/streaming";
+import { costOf, reserve, settle, type Reservation } from "./budget";
+import { logChat, type ChatOutcome } from "./events";
+import { loadHistory, saveTurn } from "./history";
 import {
   consume,
   MAX_MESSAGE_LENGTH,
@@ -11,7 +16,8 @@ import {
   windows,
   type CounterResult,
 } from "./limits";
-import { model } from "./model";
+import { emptyTally, openChat, tally, type Upstream } from "./model";
+import { CHAT_MODEL } from "./models";
 import { signSession, verifySession } from "./session";
 import { MAX_TOKEN_LENGTH, verifyTurnstile } from "./turnstile";
 
@@ -19,6 +25,7 @@ interface Secrets {
   turnstile: string;
   hmac: string;
   ipSalt: string;
+  upstream: Upstream;
 }
 
 const API_ROUTES = new Set(["/api/session", "/api/chat"]);
@@ -114,6 +121,7 @@ const rateLimited = (
 async function chat(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   secrets: Secrets,
   cors: HeadersInit,
 ): Promise<Response> {
@@ -157,27 +165,114 @@ async function chat(
   if (!reservation.ok) {
     return json({ error: "paused", until: reservation.until }, 503, cors);
   }
-  let cost = 0;
-  try {
-    const result = await model.call({ message });
-    cost = result.costNusd;
-    const headers = new Headers(result.response.headers);
-    for (const [name, value] of Object.entries(cors)) headers.set(name, value);
-    return new Response(result.response.body, {
-      status: result.response.status,
-      headers,
-    });
-  } catch (error) {
-    console.error("chat: model call failed", error);
-    return json({ error: "upstream error" }, 502, cors);
-  } finally {
+  const started = Date.now();
+  const history = await loadHistory(env.DB, session.sid);
+  const opened = await openChat(secrets.upstream, history, message);
+  if (!opened.ok) {
+    // Not billed → hand the reserve back; maybe billed → keep it booked as spent.
+    const cost = opened.billed ? reservation.amount : 0;
     await settle(env.DB, reservation, cost);
+    const paused = opened.reason === "paused";
+    if (!paused) console.error("chat: model call failed", opened.detail);
+    logChat({
+      event: "chat",
+      model: CHAT_MODEL,
+      outcome: paused ? "paused" : "upstream_error",
+      stopReason: null,
+      usage: null,
+      costNusd: cost,
+      latencyMs: Date.now() - started,
+    });
+    return paused
+      ? json({ error: "paused", until: "month" }, 503, cors)
+      : json({ error: "upstream error" }, 502, cors);
+  }
+  const { readable, writable } = new TransformStream<Uint8Array>();
+  // The relay outlives the response: it books the cost even if the visitor leaves mid-answer.
+  ctx.waitUntil(
+    relay(opened.events, writable.getWriter(), {
+      db: env.DB,
+      reservation,
+      sid: session.sid,
+      question: message,
+      started,
+    }),
+  );
+  return new Response(readable, {
+    headers: {
+      ...cors,
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+/** Copies the answer to the browser, then books its cost and saves the turn. */
+async function relay(
+  events: Stream<Anthropic.RawMessageStreamEvent>,
+  writer: WritableStreamDefaultWriter<Uint8Array>,
+  turn: {
+    db: D1Database;
+    reservation: Extract<Reservation, { ok: true }>;
+    sid: string;
+    question: string;
+    started: number;
+  },
+): Promise<void> {
+  const encoder = new TextEncoder();
+  const send = (event: string, data: object) =>
+    writer.write(
+      encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+    );
+  const counts = emptyTally();
+  let answer = "";
+  let stopReason: string | null = null;
+  let outcome: ChatOutcome = "ok";
+  try {
+    for await (const event of events) {
+      tally(counts, event);
+      if (event.type === "message_delta") stopReason = event.delta.stop_reason;
+      if (
+        event.type === "content_block_delta" &&
+        event.delta.type === "text_delta"
+      ) {
+        answer += event.delta.text;
+        await send("text", { text: event.delta.text });
+      }
+    }
+  } catch (error) {
+    // Upstream broke or the visitor left: stop generating, so nothing more is billed.
+    console.error("chat: stream interrupted", error);
+    outcome = "stream_error";
+    events.controller.abort();
+  }
+  // Without the final usage the output is unknown: keep the whole reserve as spent.
+  const cost = counts.final ? costOf(counts.usage) : turn.reservation.amount;
+  await settle(turn.db, turn.reservation, cost);
+  if (outcome === "ok" && answer) {
+    await saveTurn(turn.db, turn.sid, turn.question, answer, Date.now());
+  }
+  logChat({
+    event: "chat",
+    model: CHAT_MODEL,
+    outcome,
+    stopReason,
+    usage: counts.final ? counts.usage : null,
+    costNusd: cost,
+    latencyMs: Date.now() - turn.started,
+  });
+  try {
+    await send(outcome === "ok" ? "done" : "error", { stopReason });
+    await writer.close();
+  } catch {
+    // The visitor is gone; the turn is booked either way.
   }
 }
 
 async function api(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   pathname: string,
 ): Promise<Response> {
   // A filter for browsers, not a defence: anything outside the site is refused up front.
@@ -201,9 +296,23 @@ async function api(
     TURNSTILE_SECRET: turnstile,
     SESSION_HMAC_KEY: hmac,
     IP_HASH_SALT: ipSalt,
+    ANTHROPIC_API_KEY: apiKey,
+    CF_AIG_TOKEN: gatewayToken,
+    CF_ACCOUNT_ID: accountId,
+    AI_GATEWAY_ID: gatewayId,
   } = env;
-  if (!turnstile || !hmac || !ipSalt) {
-    console.error("api: a secret is missing, refusing every request");
+  if (
+    !turnstile ||
+    !hmac ||
+    !ipSalt ||
+    !apiKey ||
+    !gatewayToken ||
+    !accountId ||
+    !gatewayId
+  ) {
+    console.error(
+      "api: a secret or setting is missing, refusing every request",
+    );
     return json({ error: "unavailable" }, 503, cors);
   }
   if (request.method !== "POST") {
@@ -212,16 +321,21 @@ async function api(
       allow: "POST, OPTIONS",
     });
   }
-  const secrets = { turnstile, hmac, ipSalt };
+  const secrets = {
+    turnstile,
+    hmac,
+    ipSalt,
+    upstream: { accountId, gatewayId, apiKey, gatewayToken },
+  };
   return pathname === "/api/session"
     ? startSession(request, env, secrets, cors)
-    : chat(request, env, secrets, cors);
+    : chat(request, env, ctx, secrets, cors);
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (API_ROUTES.has(pathname)) return api(request, env, pathname);
+    if (API_ROUTES.has(pathname)) return api(request, env, ctx, pathname);
     if (pathname === "/api/health") {
       if (request.method !== "GET") {
         return json({ error: "method not allowed" }, 405);

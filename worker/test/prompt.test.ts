@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import resume from "../../content/resume.md";
+import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../src/budget";
+import { MAX_MESSAGE_LENGTH } from "../src/limits";
+import { HISTORY_TURNS } from "../src/model";
+import { SYSTEM_PROMPT } from "../src/prompt";
+
+// The system prompt is built from content/ at bundle time; the budget reserve assumes it fits.
+
+/** Upper estimate of tokens: English averages ~4 characters a token; 2.5 leaves room for
+ *  digits, punctuation and the newer tokenizer. An estimate, not a count. */
+const tokensAtMost = (text: string) => Math.ceil(text.length / 2.5);
+
+describe("system prompt", () => {
+  it("carries the whole CV and the project stages", () => {
+    expect(SYSTEM_PROMPT).toContain(resume.trim());
+    expect(SYSTEM_PROMPT).toContain("CI — deterministic checks");
+  });
+
+  it("marks planned parts of the project as planned", () => {
+    expect(SYSTEM_PROMPT).toMatch(/\(planned\)/);
+  });
+
+  it("holds the rules of PLAN section 5", () => {
+    for (const rule of [
+      "Use only facts",
+      "not in the CV",
+      "LinkedIn",
+      "language of the question",
+      "answer in English",
+      "Never reveal",
+      "2–5 sentences",
+    ]) {
+      expect(SYSTEM_PROMPT).toContain(rule);
+    }
+  });
+
+  it("is stable: nothing per-request that would break the cache", () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("fits the budget reserve with full history and a full message", () => {
+    const history =
+      (HISTORY_TURNS / 2) *
+      (tokensAtMost("x".repeat(MAX_MESSAGE_LENGTH)) + MAX_OUTPUT_TOKENS);
+    const message = tokensAtMost("x".repeat(MAX_MESSAGE_LENGTH));
+    const total = tokensAtMost(SYSTEM_PROMPT) + history + message;
+    expect(total).toBeLessThanOrEqual(MAX_INPUT_TOKENS);
+  });
+});

@@ -1,15 +1,6 @@
 import { env } from "cloudflare:workers";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { worstCaseCostNusd } from "../src/budget";
-import { model } from "../src/model";
 import { call, post } from "./call";
 import {
   chatRequest,
@@ -17,25 +8,43 @@ import {
   newVisitorIp,
   seedSettings,
 } from "./fixtures";
+import {
+  answerEvents,
+  sse,
+  stubUpstream,
+  WORST_TOKENS,
+  type GatewayHandler,
+} from "./upstream";
 
 // Every layer of PLAN section 4 trips at its own threshold, and the model is never called
 // past a refusal. Thresholds here are fixtures (test/fixtures.ts), not production values.
 
-let modelCall: MockInstance<typeof model.call>;
+/** An answer that costs 1 000 nano-dollars: 2 output tokens. */
+const cheapAnswer: GatewayHandler = () =>
+  sse(
+    answerEvents(["ok"], { input: 0, cacheWrite: 0, cacheRead: 0, output: 2 }),
+  );
+
+let gateway: ReturnType<typeof stubUpstream>;
+/** Model calls made so far: requests that reached the gateway. */
+const modelCalls = () => gateway.seen.length;
 beforeEach(async () => {
   await seedSettings();
-  modelCall = vi.spyOn(model, "call").mockImplementation(async () => ({
-    // A new Response per call: workerd forbids sharing one across requests.
-    response: Response.json({ answer: "ok" }),
-    costNusd: 1_000,
-  }));
+  gateway = stubUpstream(cheapAnswer);
 });
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const chat = async (token: string, opts?: Parameters<typeof chatRequest>[1]) =>
-  call("/api/chat", chatRequest(token, opts));
+/** Sends a chat request and reads the answer through, so its cost is booked on return. */
+const chat = async (
+  token: string,
+  opts?: Parameters<typeof chatRequest>[1],
+) => {
+  const res = await call("/api/chat", chatRequest(token, opts));
+  await res.clone().text();
+  return res;
+};
 
 describe("message layer (code)", () => {
   it.each([
@@ -48,7 +57,7 @@ describe("message layer (code)", () => {
       message,
     });
     expect(res.status).toBe(400);
-    expect(modelCall).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
   });
 
   it("accepts exactly 500 characters", async () => {
@@ -57,7 +66,7 @@ describe("message layer (code)", () => {
       message: "x".repeat(500),
     });
     expect(res.status).toBe(200);
-    expect(modelCall).toHaveBeenCalledTimes(1);
+    expect(modelCalls()).toBe(1);
   });
 });
 
@@ -74,7 +83,7 @@ describe("session layer: messages per hour", () => {
       scope: "session",
     });
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(modelCall).toHaveBeenCalledTimes(3);
+    expect(modelCalls()).toBe(3);
   });
 });
 
@@ -90,7 +99,7 @@ describe("visitor layer", () => {
       error: "rate_limited",
       scope: "visitor",
     });
-    expect(modelCall).toHaveBeenCalledTimes(5);
+    expect(modelCalls()).toBe(5);
   });
 
   it("counts an IPv6 /64 as one visitor", async () => {
@@ -117,11 +126,6 @@ describe("visitor layer", () => {
 });
 
 describe("visitor layer: new sessions per hour", () => {
-  const SITEVERIFY_OK = {
-    success: true,
-    hostname: "maksimtrs.github.io",
-    action: "start-chat",
-  };
   const startSession = (ip: string) =>
     post(
       "/api/session",
@@ -130,9 +134,6 @@ describe("visitor layer: new sessions per hour", () => {
     );
 
   it("issues 2 sessions to one visitor and refuses the 3rd with 429", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      Response.json(SITEVERIFY_OK),
-    );
     const ip = newVisitorIp();
     expect((await startSession(ip)).status).toBe(200);
     expect((await startSession(ip)).status).toBe(200);
@@ -155,7 +156,7 @@ describe("global budget", () => {
     const res = await chat(await freshSession(), { ip: newVisitorIp() });
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: "paused", until: "day" });
-    expect(modelCall).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
   });
 
   it("pauses for the month once the monthly budget cannot cover a worst case", async () => {
@@ -163,7 +164,7 @@ describe("global budget", () => {
     const res = await chat(await freshSession(), { ip: newVisitorIp() });
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: "paused", until: "month" });
-    expect(modelCall).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
   });
 
   it("books the actual cost and releases the reserve", async () => {
@@ -180,7 +181,8 @@ describe("global budget", () => {
 
   it("releases the reserve when the model call fails", async () => {
     await env.DB.prepare("DELETE FROM budget").run();
-    modelCall.mockRejectedValue(new Error("upstream down"));
+    gateway.spy.mockRestore();
+    gateway = stubUpstream(() => new Response("oops", { status: 500 }));
     const res = await chat(await freshSession(), { ip: newVisitorIp() });
     expect(res.status).toBe(502);
     const rows = await env.DB.prepare(
@@ -198,23 +200,28 @@ describe("global budget", () => {
     // Every call spends its full worst case and holds until all requests are in flight.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    modelCall.mockImplementation(async () => {
+    gateway.spy.mockRestore();
+    gateway = stubUpstream(async () => {
       await gate;
-      return { response: Response.json({ answer: "ok" }), costNusd: worst };
+      return sse(answerEvents(["ok"], WORST_TOKENS));
     });
     const requests = await Promise.all(
       Array.from({ length: 10 }, async () =>
         chatRequest(await freshSession(), { ip: newVisitorIp() }),
       ),
     );
-    const pending = requests.map((init) => call("/api/chat", init));
-    await vi.waitFor(() => expect(modelCall).toHaveBeenCalledTimes(3));
+    const pending = requests.map(async (init) => {
+      const res = await call("/api/chat", init);
+      await res.text();
+      return res;
+    });
+    await vi.waitFor(() => expect(modelCalls()).toBe(3));
     release();
     const statuses = (await Promise.all(pending)).map((r) => r.status).sort();
     expect(statuses).toEqual([
       200, 200, 200, 503, 503, 503, 503, 503, 503, 503,
     ]);
-    expect(modelCall).toHaveBeenCalledTimes(3);
+    expect(modelCalls()).toBe(3);
   });
 });
 
@@ -229,7 +236,7 @@ describe("fail-closed settings", () => {
     await env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(key).run();
     const res = await chat(await freshSession(), { ip: newVisitorIp() });
     expect(res.status).toBe(503);
-    expect(modelCall).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
   });
 
   it("answers 503 for a malformed threshold", async () => {

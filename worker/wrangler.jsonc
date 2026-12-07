@@ -10,11 +10,25 @@
     // Browser origins allowed to call /api/session and /api/chat (comma-separated). A filter
     // for browsers, not a defence: curl sets any Origin. `npm run dev` adds localhost.
     "ALLOWED_ORIGINS": "https://maksimtrs.github.io",
+    // AI Gateway in front of Anthropic (authenticated; Policies admit only the chat model).
+    "AI_GATEWAY_ID": "ai-factory-chat",
+    // Filled in at deploy (deploy.yml, `--var` from the GitHub secret); empty = chat refuses.
+    "CF_ACCOUNT_ID": "",
   },
   // Set with `wrangler secret put`; the Worker refuses every API call while one is missing.
   "secrets": {
-    "required": ["TURNSTILE_SECRET", "SESSION_HMAC_KEY", "IP_HASH_SALT"],
+    "required": [
+      "TURNSTILE_SECRET",
+      "SESSION_HMAC_KEY",
+      "IP_HASH_SALT",
+      "ANTHROPIC_API_KEY",
+      "CF_AIG_TOKEN",
+    ],
   },
+  // The CV and the model config are bundled as text (src/prompt.ts, src/models.ts).
+  "rules": [
+    { "type": "Text", "globs": ["**/*.md", "**/*.yaml"], "fallthrough": true },
+  ],
   "d1_databases": [
     {
       "binding": "DB",

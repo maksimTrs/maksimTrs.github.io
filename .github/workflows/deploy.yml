@@ -90,7 +90,8 @@ jobs:
       - run: npx wrangler d1 migrations apply DB --remote
       - id: deploy
         run: |
-          npx wrangler deploy | tee deploy.log
+          # The account id stays out of the public repo: it comes from the Environment secret.
+          npx wrangler deploy --var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID" | tee deploy.log
           url="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -n 1)"
           [[ -n "$url" ]] || { echo "No workers.dev URL in the deploy output"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
