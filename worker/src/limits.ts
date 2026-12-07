@@ -1,0 +1,121 @@
+// Rate limits per session and per visitor (PLAN section 4). Thresholds come from the
+// `settings` table, never from code: the repo is public. A missing or malformed row closes
+// the chat (fail-closed).
+
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Length cap of one visitor message, in characters (code layer of PLAN section 4). */
+export const MAX_MESSAGE_LENGTH = 500;
+
+export interface Limits {
+  sessionMessagesPerHour: number;
+  visitorMessagesPerDay: number;
+  visitorSessionsPerHour: number;
+  budgetDayNusd: number;
+  budgetMonthNusd: number;
+}
+
+const positiveInt = (value: string | undefined) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+const usdToNusd = (value: string | undefined) => {
+  if (!value || !/^\d+(\.\d{1,9})?$/.test(value)) return null;
+  const n = Math.round(Number(value) * 1e9);
+  return n > 0 ? n : null;
+};
+
+export async function readLimits(db: D1Database): Promise<Limits | null> {
+  const { results } = await db
+    .prepare("SELECT key, value FROM settings")
+    .all<{ key: string; value: string }>();
+  const s = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  const limits = {
+    sessionMessagesPerHour: positiveInt(s.session_messages_per_hour),
+    visitorMessagesPerDay: positiveInt(s.visitor_messages_per_day),
+    visitorSessionsPerHour: positiveInt(s.visitor_sessions_per_hour),
+    budgetDayNusd: usdToNusd(s.budget_day_usd),
+    budgetMonthNusd: usdToNusd(s.budget_month_usd),
+  };
+  if (Object.values(limits).some((v) => v === null)) {
+    console.error("limits: a threshold is missing or malformed in settings");
+    return null;
+  }
+  return limits as Limits;
+}
+
+export type CounterResult =
+  { ok: true } | { ok: false; retryAfterSeconds: number };
+
+/**
+ * Counts one event in a fixed window. Atomic: the increment happens only while the count is
+ * under `limit`, in the same statement that checks it, so parallel requests cannot pass.
+ */
+export async function consume(
+  db: D1Database,
+  name: string,
+  windowMs: number,
+  limit: number,
+  now: number,
+): Promise<CounterResult> {
+  const windowEnd = (Math.floor(now / windowMs) + 1) * windowMs;
+  const row = await db
+    .prepare(
+      `INSERT INTO counters (key, count, expires_at) VALUES (?1, 1, ?3)
+       ON CONFLICT (key) DO UPDATE SET count = count + 1 WHERE count < ?2
+       RETURNING count`,
+    )
+    .bind(`${name}:${windowEnd}`, limit, windowEnd)
+    .first<{ count: number }>();
+  return row
+    ? { ok: true }
+    : { ok: false, retryAfterSeconds: Math.ceil((windowEnd - now) / 1000) };
+}
+
+export const windows = { hour: HOUR_MS, day: DAY_MS } as const;
+
+/** IPv4 as is; IPv6 cut to its /64 prefix (one household or one cloud host). */
+export function ipPrefix(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail = ""] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [
+        ...left,
+        ...Array<string>(8 - left.length - right.length).fill("0"),
+        ...right,
+      ]
+    : left;
+  return groups
+    .slice(0, 4)
+    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
+/** The visitor's key: HMAC of IP prefix and user agent. D1 never sees either one. */
+export async function visitorKey(
+  salt: string,
+  request: Request,
+): Promise<string> {
+  const ip = ipPrefix(request.headers.get("cf-connecting-ip") ?? "unknown");
+  const ua = request.headers.get("user-agent") ?? "";
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(salt),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${ip}|${ua}`),
+  );
+  return new Uint8Array(mac).toBase64({
+    alphabet: "base64url",
+    omitPadding: true,
+  });
+}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { signSession } from "../src/session";
 import { post, SITE } from "./call";
+import { seedSettings } from "./fixtures";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const passed = {
@@ -22,7 +23,8 @@ const siteverify = (result: object) =>
     return Response.json(result);
   });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await seedSettings();
   fetchSpy = vi.spyOn(globalThis, "fetch");
 });
 afterEach(() => {
@@ -135,7 +137,7 @@ describe("fail-closed secrets", () => {
       },
     );
 
-  it.each(["TURNSTILE_SECRET", "SESSION_HMAC_KEY"])(
+  it.each(["TURNSTILE_SECRET", "SESSION_HMAC_KEY", "IP_HASH_SALT"])(
     "answers 503 when %s is not set, without calling siteverify",
     async (secret) => {
       siteverify(passed);

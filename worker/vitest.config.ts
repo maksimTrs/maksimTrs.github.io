@@ -14,6 +14,7 @@ export default defineConfig(async () => {
             // Fixtures for the secrets; production values live in `wrangler secret`.
             TURNSTILE_SECRET: "test-turnstile-secret",
             SESSION_HMAC_KEY: "test-session-hmac-key",
+            IP_HASH_SALT: "test-ip-hash-salt",
           },
         },
       }),
