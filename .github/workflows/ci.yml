@@ -45,12 +45,12 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       # gitleaks hook scans staged changes only — a no-op in CI; the gitleaks job covers it.
-      # prettier/eslint need site/node_modules — the site job runs them.
+      # prettier/eslint need node_modules — the site and worker jobs run them.
       - run: |
           mkdir -p "$LOG_DIR"
           uv run --frozen pre-commit run --all-files --show-diff-on-failure 2>&1 | tee "$LOG_DIR/lint.log"
         env:
-          SKIP: gitleaks,prettier,eslint
+          SKIP: gitleaks,prettier,eslint,prettier-worker,eslint-worker
           RUFF_OUTPUT_FORMAT: github
       - if: failure()
         run: .github/scripts/summary-on-failure.sh "lint — pre-commit failed" "$LOG_DIR/lint.log"
