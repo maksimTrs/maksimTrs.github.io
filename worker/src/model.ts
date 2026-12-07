@@ -1,6 +1,6 @@
 // The model call: AI Gateway → Anthropic Messages API, streamed (PLAN sections 3–5).
-// Gateway Policies admit only the chat model and cap spend; D1 stays the main cap
-// (budget.ts), because Policies estimate cost and let requests through when they can't read it.
+// The Gateway spend limit and the Console limit are backstops; D1 stays the main cap
+// (budget.ts): the Gateway books cost after a request ends, so a burst can overshoot it.
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { Stream } from "@anthropic-ai/sdk/streaming";
@@ -85,16 +85,24 @@ export async function openChat(
     }
     if (error instanceof Anthropic.APIError) {
       const text = error.apiMessage ?? "";
+      // Anthropic stamps every answer with a request id; an answer without one was made
+      // by the Gateway itself. Gateway spend limits (Settings → Limits) answer 429 in a
+      // shape other than Policies, so any Gateway-made 429 counts as the cap.
+      const fromGateway = !error.requestID;
       const paused =
         (error.status === 400 && text.includes(CONSOLE_LIMIT)) ||
         (error.status === 429 &&
-          (text.includes(GATEWAY_LIMIT) ||
+          (fromGateway ||
+            text.includes(GATEWAY_LIMIT) ||
             error.errorCode === "enforced_spend_limit_reached"));
       return {
         ok: false,
         reason: paused ? "paused" : "error",
         billed: false,
-        detail: `status ${String(error.status)}`,
+        // A Gateway-made body holds no visitor text, so it is safe to log whole.
+        detail: fromGateway
+          ? `status ${String(error.status)} from gateway: ${JSON.stringify(error.error ?? null).slice(0, 300)}`
+          : `status ${String(error.status)}`,
       };
     }
     throw error;

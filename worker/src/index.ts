@@ -173,7 +173,10 @@ async function chat(
     const cost = opened.billed ? reservation.amount : 0;
     await settle(env.DB, reservation, cost);
     const paused = opened.reason === "paused";
-    if (!paused) console.error("chat: model call failed", opened.detail);
+    console.error(
+      paused ? "chat: paused by a spend cap" : "chat: model call failed",
+      opened.detail,
+    );
     logChat({
       event: "chat",
       model: CHAT_MODEL,
