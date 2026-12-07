@@ -253,7 +253,12 @@ async function chat(
       latencyMs: Date.now() - started,
     });
     ctx.waitUntil(
-      upstreamError(env.DB, secrets.telegram, now, opened.status, paused),
+      upstreamError(env.DB, secrets.telegram, now, {
+        status: opened.status,
+        source: opened.source,
+        message: opened.message,
+        paused,
+      }),
     );
     return paused
       ? json({ error: "paused", until: "month" }, 503, cors)
@@ -325,13 +330,14 @@ async function relay(
   // Without the final usage the output is unknown: keep the whole reserve as spent.
   const cost = counts.final ? costOf(counts.usage) : turn.reservation.amount;
   await settle(turn.db, turn.reservation, cost);
+  if (outcome === "ok" && answer) {
+    await saveTurn(turn.db, turn.sid, turn.question, answer, Date.now());
+  }
+  // After the turn is saved, so the alert counts this question too.
   try {
     await checkBudget(turn.db, turn.telegram, Date.now(), turn.caps);
   } catch (error) {
     console.error("alerts: budget check failed", error);
-  }
-  if (outcome === "ok" && answer) {
-    await saveTurn(turn.db, turn.sid, turn.question, answer, Date.now());
   }
   logChat({
     event: "chat",

@@ -3,10 +3,12 @@
 // A message holds numbers only — never visitor text, hashes or tokens — so Telegram does not
 // become one more place that keeps personal data (PLAN section 6).
 
+import * as text from "./alert-text";
 import { periodsAt } from "./budget";
 import { consume, windows } from "./limits";
 
-export type SpikeKind = "spike_429" | "spike_turnstile_fail" | "spike_sessions";
+export type { SpikeKind } from "./alert-text";
+type SpikeKind = text.SpikeKind;
 
 export type AlertKind =
   | "budget_day_50"
@@ -33,17 +35,11 @@ export const dayOf = (now: number) => iso(now).slice(0, 10);
 export const monthOf = (now: number) => iso(now).slice(0, 7);
 export const hourOf = (now: number) => iso(now).slice(0, 13);
 
-export const usd = (nusd: number) => `$${(nusd / 1e9).toFixed(3)}`;
-
-const KILL_SWITCH =
-  "Kill switch: npx wrangler d1 execute ai-factory-chat --remote --command " +
-  `"UPDATE settings SET value='off' WHERE key='chat_enabled'"`;
-
 /** A Telegram send that hangs must not hold the Worker: the alert is dropped instead. */
 const SEND_TIMEOUT_MS = 5_000;
 
 /**
- * Sends `lines` once per kind and period. The row goes in first, so parallel requests that
+ * Sends the alert once per kind and period. The row goes in first, so parallel requests that
  * cross the same threshold make one message; a failed send is logged and not retried
  * (retries during an attack would hit Telegram's rate limit and drown the next alert).
  */
@@ -53,7 +49,7 @@ export async function alert(
   now: number,
   kind: AlertKind,
   period: string,
-  lines: string[],
+  body: text.AlertText,
 ): Promise<void> {
   const inserted = await db
     .prepare(
@@ -66,11 +62,6 @@ export async function alert(
     console.error(`alerts: Telegram is not configured, ${kind} not sent`);
     return;
   }
-  const icon = kind === "daily_digest" ? "📊" : "⚠️";
-  const text = [
-    `${icon} ${kind} — ${iso(now).slice(0, 16).replace("T", " ")} UTC`,
-    ...lines,
-  ].join("\n");
   try {
     const res = await fetch(
       `https://api.telegram.org/bot${telegram.token}/sendMessage`,
@@ -79,14 +70,16 @@ export async function alert(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           chat_id: telegram.chatId,
-          text,
+          text: text.render(kind, now, body),
+          parse_mode: "HTML",
         }),
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       },
     );
     if (!res.ok) {
+      // Telegram's answer says what it refused (bad HTML, wrong chat id); it holds no secret.
       console.error(
-        `alerts: Telegram answered ${String(res.status)}, ${kind} lost`,
+        `alerts: Telegram answered ${String(res.status)}, ${kind} lost: ${(await res.text()).slice(0, 200)}`,
       );
     }
   } catch (error) {
@@ -121,23 +114,34 @@ export async function checkBudget(
   const day = used(periods.day);
   const month = used(periods.month);
   if (day * 2 >= caps.dayNusd) {
-    await alert(db, telegram, now, "budget_day_50", dayOf(now), [
-      `Daily spend ${usd(day)} of ${usd(caps.dayNusd)} (${percent(day, caps.dayNusd)}).`,
-      KILL_SWITCH,
-    ]);
+    const questions = await db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM messages WHERE role = 'user' AND created_at >= ?",
+      )
+      .bind(Date.parse(dayOf(now)))
+      .first<{ n: number }>();
+    await alert(
+      db,
+      telegram,
+      now,
+      "budget_day_50",
+      dayOf(now),
+      text.budgetDay50(day, caps.dayNusd, questions?.n ?? 0),
+    );
   }
   for (const level of [50, 80] as const) {
     if (month * 100 >= caps.monthNusd * level) {
-      await alert(db, telegram, now, `budget_month_${level}`, monthOf(now), [
-        `Monthly spend ${usd(month)} of ${usd(caps.monthNusd)} (${percent(month, caps.monthNusd)}).`,
-        KILL_SWITCH,
-      ]);
+      await alert(
+        db,
+        telegram,
+        now,
+        `budget_month_${level}`,
+        monthOf(now),
+        text.budgetMonth(level, month, caps.monthNusd),
+      );
     }
   }
 }
-
-const percent = (part: number, whole: number) =>
-  `${String(Math.floor((part * 100) / whole))}%`;
 
 /** A question refused by the D1 cap: the chat is paused until tomorrow or next month. */
 export const budgetExhausted = (
@@ -146,28 +150,30 @@ export const budgetExhausted = (
   now: number,
   until: "day" | "month",
 ) =>
-  until === "day"
-    ? alert(db, telegram, now, "budget_day_100", dayOf(now), [
-        "Daily budget used up: the chat is paused until 00:00 UTC.",
-      ])
-    : alert(db, telegram, now, "budget_month_100", monthOf(now), [
-        "Monthly budget used up: the chat is paused until next month.",
-      ]);
+  alert(
+    db,
+    telegram,
+    now,
+    until === "day" ? "budget_day_100" : "budget_month_100",
+    until === "day" ? dayOf(now) : monthOf(now),
+    text.budgetExhausted(until),
+  );
 
 /** Anthropic or AI Gateway refused a call: a revoked key, a spend cap upstream, an outage. */
 export const upstreamError = (
   db: D1Database,
   telegram: Telegram | null,
   now: number,
-  status: number | "connection",
-  paused: boolean,
+  failure: text.UpstreamFailure,
 ) =>
-  alert(db, telegram, now, "upstream_error", hourOf(now), [
-    status === "connection"
-      ? "Anthropic / AI Gateway unreachable."
-      : `Anthropic / AI Gateway answered ${String(status)}${paused ? " (spend cap upstream: chat paused)" : ""}.`,
-    "401: key disabled or rotated. 429: spend cap or rate limit. 5xx: outage.",
-  ]);
+  alert(
+    db,
+    telegram,
+    now,
+    "upstream_error",
+    hourOf(now),
+    text.upstreamError(failure),
+  );
 
 /** Per-hour ceiling of a spike counter: past it the count stops, so an attack costs no more
  *  D1 writes than this; any threshold below it still trips. */

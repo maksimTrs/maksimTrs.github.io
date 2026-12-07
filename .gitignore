@@ -3,6 +3,7 @@
 TASKS.md
 PLAN.md
 docs/alerting.md
+docs/cloudflare-commands.md
 design/
 
 # Secrets: never commit; .env.example is the committed template
