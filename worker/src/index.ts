@@ -15,6 +15,7 @@ import {
 } from "./history";
 import {
   consume,
+  deleteExpiredCounters,
   MAX_MESSAGE_LENGTH,
   readLimits,
   visitorKey,
@@ -384,11 +385,16 @@ export default {
     return json({ error: "not found" }, 404);
   },
 
-  // Daily cron (wrangler.jsonc `triggers`): conversation text older than 30 days is removed.
+  // Daily cron (wrangler.jsonc `triggers`): conversation text older than 30 days and
+  // rate-limit counters past their window are removed.
   async scheduled(controller, env, ctx): Promise<void> {
+    const now = controller.scheduledTime;
     ctx.waitUntil(
-      deleteExpired(env.DB, controller.scheduledTime).then((deleted) => {
-        console.log(JSON.stringify({ event: "cleanup", deleted }));
+      Promise.all([
+        deleteExpired(env.DB, now),
+        deleteExpiredCounters(env.DB, now),
+      ]).then(([messages, counters]) => {
+        console.log(JSON.stringify({ event: "cleanup", messages, counters }));
       }),
     );
   },

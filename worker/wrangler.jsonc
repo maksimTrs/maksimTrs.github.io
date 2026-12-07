@@ -25,7 +25,7 @@
       "CF_AIG_TOKEN",
     ],
   },
-  // Daily cleanup of conversation text older than 30 days (src/index.ts, `scheduled`).
+  // Daily cleanup: conversation text older than 30 days, ended rate-limit windows.
   "triggers": { "crons": ["0 3 * * *"] },
   // The CV and the model config are bundled as text (src/prompt.ts, src/models.ts).
   "rules": [

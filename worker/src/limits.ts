@@ -119,3 +119,15 @@ export async function visitorKey(
     omitPadding: true,
   });
 }
+
+/** The daily cleanup: counters whose window has ended (they hold hashed visitor keys). */
+export async function deleteExpiredCounters(
+  db: D1Database,
+  now: number,
+): Promise<number> {
+  const result = await db
+    .prepare("DELETE FROM counters WHERE expires_at <= ?")
+    .bind(now)
+    .run();
+  return result.meta.changes;
+}

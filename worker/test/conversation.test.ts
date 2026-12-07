@@ -101,6 +101,27 @@ describe("the daily cleanup (cron)", () => {
 
     expect(await texts()).toEqual(["29 days old", "today"]);
   });
+
+  it("deletes rate-limit counters whose window has ended", async () => {
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM counters"),
+      env.DB.prepare(
+        "INSERT INTO counters (key, count, expires_at) VALUES ('ended', 1, ?), ('open', 1, ?)",
+      ).bind(now - 1, now + 60_000),
+    ]);
+
+    const ctx = createExecutionContext();
+    await worker.scheduled(
+      createScheduledController({ scheduledTime: now }),
+      env,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+
+    const { results } = await env.DB.prepare("SELECT key FROM counters").all();
+    expect(results).toEqual([{ key: "open" }]);
+  });
 });
 
 describe("CORS", () => {
