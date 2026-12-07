@@ -2,6 +2,8 @@
 // `settings` table, never from code: the repo is public. A missing or malformed row closes
 // the chat (fail-closed).
 
+import type { SpikeKind } from "./alert-text";
+
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -16,7 +18,16 @@ export interface Limits {
   visitorSessionsPerHour: number;
   budgetDayNusd: number;
   budgetMonthNusd: number;
+  /** Alert thresholds per hour; a missing one only turns its alert off, not the chat. */
+  spikeThresholds: Record<SpikeKind, number | null>;
 }
+
+/** Spike kind → the `settings` row with its alert threshold per hour. */
+export const SPIKE_SETTINGS: Record<SpikeKind, string> = {
+  spike_429: "alert_429_per_hour",
+  spike_turnstile_fail: "alert_turnstile_fails_per_hour",
+  spike_sessions: "alert_session_refusals_per_hour",
+};
 
 export const positiveInt = (value: string | undefined) => {
   const n = Number(value);
@@ -54,12 +65,17 @@ export async function readLimits(db: D1Database): Promise<Limits | null> {
   }
   return {
     chatEnabled: s.chat_enabled === "on",
-    ...(thresholds as Omit<Limits, "chatEnabled">),
+    ...(thresholds as Omit<Limits, "chatEnabled" | "spikeThresholds">),
+    spikeThresholds: {
+      spike_429: positiveInt(s[SPIKE_SETTINGS.spike_429]),
+      spike_turnstile_fail: positiveInt(s[SPIKE_SETTINGS.spike_turnstile_fail]),
+      spike_sessions: positiveInt(s[SPIKE_SETTINGS.spike_sessions]),
+    },
   };
 }
 
 export type CounterResult =
-  { ok: true } | { ok: false; retryAfterSeconds: number };
+  { ok: true; count: number } | { ok: false; retryAfterSeconds: number };
 
 /**
  * Counts one event in a fixed window. Atomic: the increment happens only while the count is
@@ -82,7 +98,7 @@ export async function consume(
     .bind(`${name}:${windowEnd}`, limit, windowEnd)
     .first<{ count: number }>();
   return row
-    ? { ok: true }
+    ? { ok: true, count: row.count }
     : { ok: false, retryAfterSeconds: Math.ceil((windowEnd - now) / 1000) };
 }
 

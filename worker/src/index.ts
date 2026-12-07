@@ -8,7 +8,7 @@ import type { Stream } from "@anthropic-ai/sdk/streaming";
 import {
   budgetExhausted,
   checkBudget,
-  countStat,
+  noteSpike as countSpike,
   telegramOf,
   upstreamError,
   type SpikeKind,
@@ -40,15 +40,30 @@ interface Secrets {
   telegram: Telegram | null;
 }
 
-/** Counts a refusal for the hourly spike check, without holding up the answer. */
-const noteSpike = (env: Env, ctx: ExecutionContext, ...kinds: SpikeKind[]) => {
+/** Counts a refusal, and alerts on the one that crosses its threshold, without holding up
+ *  the answer. */
+const noteSpike = (
+  env: Env,
+  ctx: ExecutionContext,
+  secrets: Secrets,
+  limits: Limits,
+  ...kinds: SpikeKind[]
+) => {
   const now = Date.now();
   ctx.waitUntil(
-    Promise.all(kinds.map((kind) => countStat(env.DB, kind, now))).catch(
-      (error: unknown) => {
-        console.error("alerts: spike counter not written", error);
-      },
-    ),
+    Promise.all(
+      kinds.map((kind) =>
+        countSpike(
+          env.DB,
+          secrets.telegram,
+          kind,
+          limits.spikeThresholds[kind],
+          now,
+        ),
+      ),
+    ).catch((error: unknown) => {
+      console.error("alerts: spike not counted or its alert failed", error);
+    }),
   );
 };
 
@@ -117,7 +132,7 @@ async function startSession(
   if (verdict === "unavailable")
     return json({ error: "challenge check unavailable" }, 502, cors);
   if (verdict === "failed") {
-    noteSpike(env, ctx, "spike_turnstile_fail");
+    noteSpike(env, ctx, secrets, limits, "spike_turnstile_fail");
     return json({ error: "challenge failed" }, 401, cors);
   }
   const now = Date.now();
@@ -130,7 +145,7 @@ async function startSession(
     now,
   );
   if (!sessions.ok) {
-    noteSpike(env, ctx, "spike_sessions", "spike_429");
+    noteSpike(env, ctx, secrets, limits, "spike_sessions", "spike_429");
     return rateLimited("visitor", sessions, cors);
   }
   const { token: sessionToken, session } = await signSession(
@@ -204,7 +219,7 @@ async function chat(
     now,
   );
   if (!perSession.ok) {
-    noteSpike(env, ctx, "spike_429");
+    noteSpike(env, ctx, secrets, limits, "spike_429");
     return rateLimited("session", perSession, cors);
   }
   const visitor = await visitorKey(secrets.ipSalt, request);
@@ -216,7 +231,7 @@ async function chat(
     now,
   );
   if (!perVisitor.ok) {
-    noteSpike(env, ctx, "spike_429");
+    noteSpike(env, ctx, secrets, limits, "spike_429");
     return rateLimited("visitor", perVisitor, cors);
   }
 

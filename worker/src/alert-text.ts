@@ -353,13 +353,16 @@ export function spike(
   count: string,
   threshold: number,
   previous: string[],
+  /** Sent the moment the threshold was crossed, mid-hour; otherwise by the hourly cron. */
+  live = false,
 ): AlertText {
   const t = SPIKE_TEXT[kind];
+  const when = live ? "за текущий час уже" : "за прошедший час";
   return {
     icon: kind === "spike_sessions" ? "🔴" : "🟠",
     title: t.title,
     lines: [
-      `<b>Что:</b> за прошедший час ${t.what}: <b>${count}</b> (порог ${String(threshold)}).`,
+      `<b>Что:</b> ${when} ${t.what}: <b>${count}</b> (порог ${String(threshold)}).`,
       `<b>Часом раньше:</b> ${previous.join(" → ")} (от старого к новому).`,
       `<b>Вероятно:</b> ${t.cause}`,
       t.money,

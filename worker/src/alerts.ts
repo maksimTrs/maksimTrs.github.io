@@ -179,6 +179,52 @@ export const upstreamError = (
  *  D1 writes than this; any threshold below it still trips. */
 export const STAT_CAP = 100;
 
-/** Counts one refusal in the current hour, for the hourly spike check. */
-export const countStat = (db: D1Database, kind: SpikeKind, now: number) =>
-  consume(db, `stat:${kind}`, windows.hour, STAT_CAP, now);
+/**
+ * Counts one refusal in the current hour. The refusal that takes the count past the threshold
+ * sends the alert at once: the increment is atomic, so exactly one request sees that count.
+ * The alert's period is this hour, as in the hourly cron, which then does not repeat it and
+ * stays as the fallback for a threshold lowered mid-hour.
+ */
+export async function noteSpike(
+  db: D1Database,
+  telegram: Telegram | null,
+  kind: SpikeKind,
+  threshold: number | null,
+  now: number,
+): Promise<void> {
+  const counted = await consume(
+    db,
+    `stat:${kind}`,
+    windows.hour,
+    STAT_CAP,
+    now,
+  );
+  if (!counted.ok || threshold === null || counted.count !== threshold + 1)
+    return;
+  // The three hours before this one, oldest first: the alert shows the trend.
+  const windowEnd = (Math.floor(now / windows.hour) + 1) * windows.hour;
+  const ends = [3, 2, 1].map((i) => windowEnd - i * windows.hour);
+  const { results } = await db
+    .prepare(
+      "SELECT key, count FROM counters WHERE key IN (SELECT value FROM json_each(?))",
+    )
+    .bind(JSON.stringify(ends.map((end) => `stat:${kind}:${String(end)}`)))
+    .all<{ key: string; count: number }>();
+  const previous = ends.map((end) =>
+    cappedCount(
+      results.find((r) => r.key === `stat:${kind}:${String(end)}`)?.count ?? 0,
+    ),
+  );
+  await alert(
+    db,
+    telegram,
+    now,
+    kind,
+    hourOf(now),
+    text.spike(kind, cappedCount(counted.count), threshold, previous, true),
+  );
+}
+
+/** A count that reached the cap is shown as "100+": the real number may be higher. */
+export const cappedCount = (n: number) =>
+  n >= STAT_CAP ? `${String(n)}+` : String(n);
