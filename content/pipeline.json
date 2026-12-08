@@ -118,11 +118,17 @@
       "ai": true,
       "status": "live",
       "runsOn": "ci",
-      "jobs": ["evals.yml:changes", "evals.yml:evals", "evals.yml:gate"],
+      "jobs": [
+        "evals.yml:changes",
+        "evals.yml:evals",
+        "evals.yml:gate",
+        "harness-evals.yml:harness-evals"
+      ],
       "title": "Evals — testing the AI chat",
       "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
       "runs": [
-        { "text": "promptfoo on every PR that changes the chat", "status": "live" }
+        { "text": "promptfoo on every PR that changes the chat", "status": "live" },
+        { "text": "Harness evals by label: does Claude Code keep the repo’s rules?", "status": "live" }
       ],
       "checks": [
         { "text": "Groundedness — facts only from the CV", "status": "live" },

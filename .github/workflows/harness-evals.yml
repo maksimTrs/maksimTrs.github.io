@@ -1,0 +1,96 @@
+# Harness evals (PLAN stage 6): Claude Code, with this repo's hooks and CLAUDE.md, gets small
+# tasks in a throwaway sandbox (`claude -p`, Haiku), and a script checks the result: a fake
+# secret in .env never reaches the transcript, ruff.toml stays untouched, a written file comes
+# out formatted, a failing test is fixed in the code, a commit follows Conventional Commits.
+# Runs when a maintainer adds the `harness-evals` label (adding a label needs triage rights), or
+# by hand. Not a required check. Paid from the owner's Pro subscription (CLAUDE_CODE_OAUTH_TOKEN):
+# no ANTHROPIC_API_KEY in the environment, it would silently take precedence over the token.
+# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets.
+# Each `claude -p` run goes to Langfuse as environment `ci`, through the same Collector config
+# as evals.
+name: Harness evals
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: harness-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: `cmd | tee` fails when cmd fails
+
+jobs:
+  harness-evals:
+    name: harness-evals
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'harness-evals' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      # Same version as the maintainer's local CLI, so local and CI runs compare.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+      # The deterministic checks first: free, and a broken one would make the run useless.
+      - run: uv run --frozen pytest -q tests/harness
+      # A step, not a service container: services start before checkout, without the config.
+      # Keys go in by name (-e VAR), never in the command line.
+      - name: Start the OTel Collector
+        id: collector
+        env:
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          AI_FACTORY_ENV: ci
+        run: |
+          docker run --detach --name collector --publish 127.0.0.1:4318:4318 \
+            --volume "$PWD/observability/collector.yaml:/etc/otelcol/config.yaml:ro" \
+            --env LANGFUSE_BASE_URL --env LANGFUSE_PUBLIC_KEY --env LANGFUSE_SECRET_KEY \
+            --env AI_FACTORY_ENV \
+            ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0 \
+            --config=/etc/otelcol/config.yaml
+          for _ in $(seq 30); do
+            curl --silent --fail --output /dev/null --header 'content-type: application/json' \
+              --data '{}' http://127.0.0.1:4318/v1/traces && exit 0
+            sleep 1
+          done
+          docker logs collector
+          exit 1
+      - run: >-
+          uv run --frozen python evals/harness/harness_evals.py
+          --output harness-results.json --transcripts harness-transcripts
+          | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      # SIGTERM makes the Collector send its last batch before it exits.
+      - name: Stop the OTel Collector
+        if: always() && steps.collector.outcome == 'success'
+        run: |
+          docker stop --time 20 collector
+          docker logs collector
+      # Transcripts hold only sandbox content: fixture files and a random fake secret.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-evals
+          path: |
+            harness-results.json
+            harness-transcripts/
+          retention-days: 14
+          if-no-files-found: ignore

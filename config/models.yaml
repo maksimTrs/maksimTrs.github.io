@@ -1,3 +1,5 @@
 # Model ids live here and nowhere else (PLAN section 5). The chat Worker bundles this file
 # (worker/src/models.ts) and its tests check the outgoing request against it; evals read it too.
 chat: claude-haiku-5-5
+# Claude Code in the harness evals (evals/harness/): `claude -p` on the Pro plan.
+harness: claude-haiku-5-5
