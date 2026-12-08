@@ -198,7 +198,7 @@
       "what": "Each model call becomes a trace with tokens, cost and latency, labelled by where it ran. Anomalies reach the owner in minutes.",
       "runs": [
         { "text": "OpenTelemetry", "status": "planned" },
-        { "text": "Langfuse Cloud + LangSmith Cloud", "status": "planned" },
+        { "text": "Langfuse Cloud", "status": "planned" },
         { "text": "Telegram bot (alerts)", "status": "planned" }
       ],
       "checks": [
@@ -208,7 +208,7 @@
         { "text": "Budget and abuse spikes → Telegram in minutes", "status": "planned" }
       ],
       "limits": [
-        { "text": "Free tiers of both tools", "status": "planned" },
+        { "text": "Langfuse free tier", "status": "planned" },
         { "text": "Alerts are deduplicated — an attack is not a message flood", "status": "planned" }
       ]
     }
