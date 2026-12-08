@@ -1,0 +1,96 @@
+# AI review (PLAN stage 5, section 7): Claude Code reviews a pull request when a maintainer adds
+# the `ai-review` label (adding a label needs triage rights). Never on every push, not a required
+# check. Paid from the owner's Pro subscription (CLAUDE_CODE_OAUTH_TOKEN), so no API key is passed:
+# ANTHROPIC_API_KEY in the environment would silently take precedence over the OAuth token.
+# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets; the action also skips
+# fork PRs on its own (allow_fork_prs defaults to false).
+# The run goes to Langfuse as environment `ci`, through the same Collector config as evals.
+name: AI review
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  review:
+    name: ai-review
+    if: >-
+      github.event.label.name == 'ai-review' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      # A step, not a service container: services start before checkout, without the config.
+      # Keys go in by name (-e VAR), never in the command line.
+      - name: Start the OTel Collector
+        id: collector
+        env:
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          AI_FACTORY_ENV: ci
+        run: |
+          docker run --detach --name collector --publish 127.0.0.1:4318:4318 \
+            --volume "$PWD/observability/collector.yaml:/etc/otelcol/config.yaml:ro" \
+            --env LANGFUSE_BASE_URL --env LANGFUSE_PUBLIC_KEY --env LANGFUSE_SECRET_KEY \
+            --env AI_FACTORY_ENV \
+            ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0 \
+            --config=/etc/otelcol/config.yaml
+          for _ in $(seq 30); do
+            curl --silent --fail --output /dev/null --header 'content-type: application/json' \
+              --data '{}' http://127.0.0.1:4318/v1/traces && exit 0
+            sleep 1
+          done
+          docker logs collector
+          exit 1
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # Same telemetry settings as a local CLI run: spans to the Collector on :4318.
+          settings: observability/claude-telemetry.json
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. The PR branch is checked out in the working directory.
+            Read CLAUDE.md first: its rules are part of the review.
+
+            Report only real problems, most severe first:
+            - bugs: wrong logic, unhandled cases, broken tests or checks;
+            - security: secrets or personal data in tracked files, unsafe CI triggers or
+              permissions, injection, anything that lets a stranger spend the budget;
+            - CLAUDE.md compliance: Conventional Commits, protected linter configs, no `.env*`.
+            Skip style nits that linters already cover. If nothing is wrong, say so in one line.
+
+            Use `mcp__github_inline_comment__create_inline_comment` with `confirmed: true` for an
+            issue on a specific line, and one `gh pr comment` for the summary. Write in English.
+            Only post GitHub comments; do not answer in messages.
+          claude_args: |
+            --model claude-sonnet-5-5
+            --max-turns 20
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+      # SIGTERM makes the Collector send its last batch before it exits.
+      - name: Stop the OTel Collector
+        if: always() && steps.collector.outcome == 'success'
+        run: |
+          docker stop --time 20 collector
+          docker logs collector
