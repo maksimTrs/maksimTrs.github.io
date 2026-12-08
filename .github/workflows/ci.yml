@@ -1,4 +1,5 @@
-# Required checks on main (ruleset protect-main): lint, test, gitleaks, site, worker, e2e, lighthouse.
+# Required checks on main (ruleset protect-main): lint, test, gitleaks, site, worker, e2e, lighthouse,
+# and evals-gate from evals.yml.
 # Renaming a job breaks the ruleset — update it in the same PR.
 #
 # Reporting, same in every job:
