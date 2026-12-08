@@ -1,5 +1,6 @@
 // One structured log line per chat call: numbers only, never the text of a message (PLAN
-// section 6). Stage 4 sends the same fields as a trace span; test/events.test.ts holds the shape.
+// section 6). src/trace.ts sends the same fields to Langfuse as a span; test/chat.test.ts
+// holds the shape.
 import type { Usage } from "./budget";
 
 export type ChatOutcome = "ok" | "paused" | "upstream_error" | "stream_error";
