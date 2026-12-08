@@ -122,8 +122,7 @@
       "title": "Evals — testing the AI chat",
       "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
       "runs": [
-        { "text": "promptfoo on every PR that changes the chat", "status": "live" },
-        { "text": "Ollama for local runs", "status": "planned" }
+        { "text": "promptfoo on every PR that changes the chat", "status": "live" }
       ],
       "checks": [
         { "text": "Groundedness — facts only from the CV", "status": "live" },
