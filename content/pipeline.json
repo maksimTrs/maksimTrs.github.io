@@ -114,24 +114,26 @@
       "label": "Evals",
       "sub": "is the chat honest?",
       "ai": true,
-      "status": "planned",
+      "status": "live",
       "runsOn": "ci",
-      "jobs": [],
+      "jobs": ["evals.yml:evals"],
       "title": "Evals — testing the AI chat",
       "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
       "runs": [
-        { "text": "promptfoo on labelled PRs", "status": "planned" },
+        { "text": "promptfoo on labelled PRs", "status": "live" },
         { "text": "DeepEval nightly", "status": "planned" },
         { "text": "Ollama for local runs", "status": "planned" }
       ],
       "checks": [
-        { "text": "Groundedness — facts only from the CV", "status": "planned" },
+        { "text": "Groundedness — facts only from the CV", "status": "live" },
+        { "text": "Off-topic refusal and basic prompt injection", "status": "live" },
         { "text": "Answer language (deterministic detector)", "status": "planned" },
-        { "text": "Off-topic refusal, prompt-injection red team", "status": "planned" },
+        { "text": "Prompt-injection red team", "status": "planned" },
         { "text": "👍 / 👎 from real chats become new cases", "status": "planned" }
       ],
       "limits": [
-        { "text": "Separate API workspace with its own monthly cap", "status": "planned" }
+        { "text": "Separate API workspace with its own monthly cap", "status": "live" },
+        { "text": "Runs only when a maintainer adds the label", "status": "live" }
       ]
     },
     {

@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import models from "../../config/models.yaml";
+import pipeline from "../../content/pipeline.json";
+import resume from "../../content/resume.md";
+import { MAX_OUTPUT_TOKENS } from "../src/budget";
+import { buildSystemPrompt, chatParams, modelFor } from "../src/chat-params";
+import { CHAT_MODEL } from "../src/models";
+import { SYSTEM_PROMPT } from "../src/prompt";
+
+// evals/ load chat-params in Node and pass the files themselves: the same inputs must give
+// the Worker's prompt and request, or evals would test a copy of the chat, not the chat.
+
+describe("chat params shared with evals", () => {
+  it("builds the Worker's system prompt from the raw content files", () => {
+    expect(buildSystemPrompt(resume, pipeline)).toBe(SYSTEM_PROMPT);
+  });
+
+  it("reads the chat model from the raw models.yaml", () => {
+    expect(modelFor(models, "chat")).toBe(CHAT_MODEL);
+    expect(() => modelFor(models, "nope")).toThrow(/no "nope" model/);
+  });
+
+  it("puts the history and the question after a cached system prompt", () => {
+    const params = chatParams(
+      CHAT_MODEL,
+      "system text",
+      [{ role: "user", text: "earlier" }],
+      "now?",
+    );
+    expect(params).toEqual({
+      model: CHAT_MODEL,
+      max_tokens: MAX_OUTPUT_TOKENS,
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
+      system: [
+        {
+          type: "text",
+          text: "system text",
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      messages: [
+        { role: "user", content: "earlier" },
+        { role: "user", content: "now?" },
+      ],
+    });
+  });
+});
