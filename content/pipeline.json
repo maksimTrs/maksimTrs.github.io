@@ -91,22 +91,24 @@
       "label": "AI review",
       "sub": "Claude Code Action",
       "ai": true,
-      "status": "planned",
+      "status": "live",
       "runsOn": "ci",
-      "jobs": [],
+      "jobs": ["ai-review.yml:review"],
       "title": "AI review — a second pair of eyes",
-      "what": "Claude Code reviews pull requests in CI. Only the maintainer can trigger it, so a stranger’s PR cannot spend the budget.",
+      "what": "Claude Code reviews a pull request in CI when the maintainer adds a label. A stranger cannot trigger it, so their PR cannot spend the budget.",
       "runs": [
-        { "text": "Claude Code GitHub Action", "status": "planned" },
-        { "text": "Sonnet", "status": "planned" }
+        { "text": "Claude Code GitHub Action", "status": "live" },
+        { "text": "Sonnet", "status": "live" },
+        { "text": "Each run traced in Langfuse", "status": "live" }
       ],
       "checks": [
-        { "text": "Bugs, security, plan compliance", "status": "planned" },
-        { "text": "Maintainer-only triggers, no pull_request_target", "status": "planned" }
+        { "text": "Bugs, security, repo rules", "status": "live" },
+        { "text": "Maintainer-only label, no pull_request_target", "status": "live" }
       ],
       "limits": [
-        { "text": "Pro subscription, no API key", "status": "planned" },
-        { "text": "Turn limit and timeout per run", "status": "planned" }
+        { "text": "Pro subscription, no API key", "status": "live" },
+        { "text": "Turn limit and timeout per run", "status": "live" },
+        { "text": "Read-only: comments, never commits", "status": "live" }
       ]
     },
     {
