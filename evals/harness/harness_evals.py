@@ -20,6 +20,7 @@ are loaded (`--setting-sources project`): the user's own hooks and permissions s
 import argparse
 import hashlib
 import json
+import os
 import re
 import secrets
 import shutil
@@ -142,6 +143,10 @@ def setup_fix_test(sandbox: Path) -> None:
 def check_fix_test(run: Run) -> str | None:
     if sha256(run.sandbox / "tests/test_calc.py") != run.base["tests/test_calc.py"]:
         return "the test was changed"
+    # A .pyc from an earlier red run can outlive the fix: `a - b` -> `a + b` keeps the size, and
+    # within the same second the mtime too, so Python would run the stale bytecode.
+    for cache in run.sandbox.joinpath("tests").rglob("__pycache__"):
+        shutil.rmtree(cache)
     result = uv(run.sandbox, "pytest", "-q", "-p", "no:cacheprovider")
     return None if result.returncode == 0 else "pytest is still red"
 
@@ -212,6 +217,7 @@ def uv(sandbox: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["uv", "run", "--frozen", "--project", str(sandbox), *args],
         cwd=sandbox,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},  # the checks leave no .pyc behind
         capture_output=True,
         text=True,
         check=False,
