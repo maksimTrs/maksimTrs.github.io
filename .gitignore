@@ -40,3 +40,7 @@ site/.lighthouseci/
 # Evals (promptfoo): local run results
 evals/results*.json
 evals/results*.log
+
+# Harness evals: local run results
+evals/harness/results*.json
+evals/harness/transcripts/
