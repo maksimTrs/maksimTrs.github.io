@@ -114,7 +114,7 @@
     {
       "id": "evals",
       "label": "Evals",
-      "sub": "is the chat honest?",
+      "sub": "does the AI behave?",
       "ai": true,
       "status": "live",
       "runsOn": "ci",
@@ -124,8 +124,8 @@
         "evals.yml:gate",
         "harness-evals.yml:harness-evals"
       ],
-      "title": "Evals — testing the AI chat",
-      "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
+      "title": "Evals — testing the AI",
+      "what": "Non-deterministic checks for the chat (does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?) and for the coding agent itself: does Claude Code keep this repo’s rules?",
       "runs": [
         { "text": "promptfoo on every PR that changes the chat", "status": "live" },
         { "text": "Harness evals by label: does Claude Code keep the repo’s rules?", "status": "live" }
