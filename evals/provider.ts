@@ -1,12 +1,16 @@
 // The chat as promptfoo sees it: the Worker's own system prompt and request parameters
 // (worker/src/chat-params.ts) built from the same files, sent straight to Anthropic with the
 // `evals` workspace key. Tests the model's behaviour; the Worker around it has its own tests.
+// With OTEL_EXPORTER_OTLP_ENDPOINT set (a Collector: CI, or local compose), each call also goes
+// out as the Worker's numbers-only span; the Collector stamps the environment (`ci` / `local`).
 
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import type { ApiProvider, ProviderResponse } from "promptfoo";
-import { costOf } from "../worker/src/budget";
+import { costOf, type Usage } from "../worker/src/budget";
 import { buildSystemPrompt, chatParams, modelFor } from "../worker/src/chat-params";
+import type { ChatEvent } from "../worker/src/events";
+import { chatSpan } from "../worker/src/trace";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -15,6 +19,39 @@ const SYSTEM = buildSystemPrompt(
   read("../content/resume.md"),
   JSON.parse(read("../content/pipeline.json")),
 );
+const OTLP = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+
+/** The call as the Worker's span. A trace that does not arrive is logged; the eval never waits
+ * on it to pass. */
+async function exportSpan(
+  startMs: number,
+  outcome: ChatEvent["outcome"],
+  stopReason: string | null,
+  usage: Usage | null,
+): Promise<void> {
+  if (!OTLP) return;
+  const endMs = Date.now();
+  const event: ChatEvent = {
+    event: "chat",
+    model: MODEL,
+    outcome,
+    stopReason,
+    usage,
+    costNusd: usage ? costOf(usage) : 0,
+    latencyMs: endMs - startMs,
+  };
+  try {
+    const res = await fetch(`${OTLP}/v1/traces`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(chatSpan(event, endMs)),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) console.error(`trace: Collector answered ${res.status}`);
+  } catch (error) {
+    console.error("trace: export failed", error);
+  }
+}
 
 export default class ChatProvider implements ApiProvider {
   // Reads ANTHROPIC_API_KEY, the `evals` workspace key (CI maps ANTHROPIC_EVALS_KEY to it).
@@ -24,16 +61,18 @@ export default class ChatProvider implements ApiProvider {
   id = () => `chat:${MODEL}`;
 
   async callApi(question: string): Promise<ProviderResponse> {
+    const startMs = Date.now();
     try {
       const answer = await this.client.messages.create(
         chatParams(MODEL, SYSTEM, [], question),
       );
-      const usage = {
+      const usage: Usage = {
         input: answer.usage.input_tokens,
         cacheWrite: answer.usage.cache_creation_input_tokens ?? 0,
         cacheRead: answer.usage.cache_read_input_tokens ?? 0,
         output: answer.usage.output_tokens,
       };
+      await exportSpan(startMs, "ok", answer.stop_reason, usage);
       return {
         output: answer.content
           .map((block) => (block.type === "text" ? block.text : ""))
@@ -46,6 +85,7 @@ export default class ChatProvider implements ApiProvider {
         },
       };
     } catch (error) {
+      await exportSpan(startMs, "upstream_error", null, null);
       return { error: String(error) };
     }
   }
