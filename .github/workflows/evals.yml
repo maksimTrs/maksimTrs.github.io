@@ -99,6 +99,8 @@ jobs:
           done
           docker logs collector
           exit 1
+      # The deterministic graders first: free, and a broken one would make the paid run useless.
+      - run: npm test
       - run: npm run eval -- --output results.json
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVALS_KEY }}

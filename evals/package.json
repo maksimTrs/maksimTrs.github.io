@@ -7,6 +7,7 @@
   },
   "scripts": {
     "eval": "promptfoo eval --no-cache --no-progress-bar",
+    "test": "node --test",
     "view": "promptfoo view"
   },
   "devDependencies": {
