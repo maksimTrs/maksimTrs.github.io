@@ -8,7 +8,7 @@ prompts:
   - "{{question}}"
 
 providers:
-  - file://provider.ts
+  - file://liar.ts
 
 defaultTest:
   options:
