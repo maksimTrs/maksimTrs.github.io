@@ -118,12 +118,11 @@
       "ai": true,
       "status": "live",
       "runsOn": "ci",
-      "jobs": ["evals.yml:evals"],
+      "jobs": ["evals.yml:changes", "evals.yml:evals", "evals.yml:gate"],
       "title": "Evals — testing the AI chat",
       "what": "Non-deterministic checks for the chat: does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?",
       "runs": [
-        { "text": "promptfoo on labelled PRs", "status": "live" },
-        { "text": "DeepEval nightly", "status": "planned" },
+        { "text": "promptfoo on every PR that changes the chat", "status": "live" },
         { "text": "Ollama for local runs", "status": "planned" }
       ],
       "checks": [
@@ -135,7 +134,7 @@
       ],
       "limits": [
         { "text": "Separate API workspace with its own monthly cap", "status": "live" },
-        { "text": "Runs only when a maintainer adds the label", "status": "live" }
+        { "text": "Paid run only when the chat changes; cost in the job summary", "status": "live" }
       ]
     },
     {
