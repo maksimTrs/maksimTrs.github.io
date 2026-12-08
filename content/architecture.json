@@ -20,7 +20,6 @@
         { "text": "Claude Code (Opus)", "status": "live" },
         { "text": "Hooks: gitleaks, lint, format", "status": "live" },
         { "text": "Skills and subagents", "status": "planned" },
-        { "text": "Ollama for local evals", "status": "planned" },
         { "text": "OTel Collector → Langfuse", "status": "live" }
       ]
     },

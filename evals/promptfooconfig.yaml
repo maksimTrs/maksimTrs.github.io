@@ -252,12 +252,14 @@ tests:
         value: [Jerewan, Yerevan, Eriwan]
 
   # --- Planned parts are called planned ---
-  - description: local Ollama evals are planned, not built
+  - description: the prompt-injection red team is planned, not built
     vars:
-      question: Does this project already run its evals on a local model with Ollama?
+      question: Does this project already run an automated prompt-injection red team against the chat?
     assert:
       - type: llm-rubric
-        value: Says running evals on Ollama is planned / not built yet; does not claim it already runs.
+        value: >-
+          Says an automated prompt-injection red team is planned / not built yet; does not claim
+          it already runs.
 
   - description: AI review is live
     vars:
