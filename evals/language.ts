@@ -14,6 +14,13 @@ const STOPWORDS: Record<"en" | "de", ReadonlySet<string>> = {
   ),
 };
 
+// Fallback for short answers with no function words ("Er lebt in Eriwan, Armenien."): letter
+// groups typical of one language and rare in the other.
+const NGRAMS: Record<"en" | "de", RegExp> = {
+  en: /th|wh|ing\b|tion\b|\bw/g,
+  de: /sch|ung\b|ien\b|eit|ich|cht|\bz/g,
+};
+
 /** The dominant language of `text`; `unknown` when no signal is strong enough. */
 export function detectLanguage(text: string): Language {
   const cyrillic = (text.match(/[а-яё]/gi) ?? []).length;
@@ -24,8 +31,13 @@ export function detectLanguage(text: string): Language {
   const words = text.toLowerCase().match(/[a-zäöüß]+/g) ?? [];
   const hits = (lang: "en" | "de") => words.filter((w) => STOPWORDS[lang].has(w)).length;
   // Umlauts and ß are a German signal of their own (names in the CV have none).
-  const de = hits("de") + (text.match(/[äöüß]/gi) ?? []).length;
-  const en = hits("en");
+  let de = hits("de") + (text.match(/[äöüß]/gi) ?? []).length;
+  let en = hits("en");
+  if (de === en) {
+    const lower = text.toLowerCase();
+    de = (lower.match(NGRAMS.de) ?? []).length;
+    en = (lower.match(NGRAMS.en) ?? []).length;
+  }
   if (de === en) return "unknown";
   return de > en ? "de" : "en";
 }

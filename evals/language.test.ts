@@ -31,6 +31,12 @@ test("Russian with English tool names is Russian", () => {
   );
 });
 
+// A real chat answer that once came back `unknown`: no function words at all.
+test("a short answer falls back on letter groups", () => {
+  assert.equal(detectLanguage("Maksim Tarasov lebt in Eriwan, Armenien."), "de");
+  assert.equal(detectLanguage("Maksim Tarasov lives in Yerevan, Armenia, with his work at JetBrains."), "en");
+});
+
 test("no signal is unknown, not a guess", () => {
   assert.equal(detectLanguage(""), "unknown");
   assert.equal(detectLanguage("Kotlin, Playwright, JetBrains"), "unknown");
