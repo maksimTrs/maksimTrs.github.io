@@ -1,0 +1,45 @@
+# OTel Collector: one OTLP inbox for local and CI traces, forwarded to Langfuse Cloud.
+# Keys come from the environment (compose: the git-ignored key file; CI: GitHub secrets).
+# AI_FACTORY_ENV = local | ci labels every span, so Langfuse can tell the sources apart.
+extensions:
+  basic_auth/langfuse:
+    client_auth:
+      username: ${env:LANGFUSE_PUBLIC_KEY}
+      password: ${env:LANGFUSE_SECRET_KEY}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/genai:
+    error_mode: ignore
+    trace_statements:
+      # Account identity stays on this machine: Langfuse only needs numbers.
+      - delete_matching_keys(resource.attributes, "^(user\\.email|user\\.account_.+|organization\\.id)$")
+      - delete_matching_keys(span.attributes, "^(user\\.email|user\\.account_.+|organization\\.id)$")
+      - set(span.attributes["langfuse.environment"], "${env:AI_FACTORY_ENV}")
+      # Claude Code already sends gen_ai.* usage, but its gen_ai.usage.input_tokens counts the
+      # cached tokens too, which Langfuse would also price as plain input. Its own
+      # `input_tokens` is the uncached part; with it the Langfuse cost equals the API price.
+      - set(span.attributes["langfuse.observation.type"], "generation") where span.name == "claude_code.llm_request"
+      - set(span.attributes["gen_ai.usage.input_tokens"], span.attributes["input_tokens"]) where span.name == "claude_code.llm_request" and span.attributes["input_tokens"] != nil
+  batch: {}
+
+exporters:
+  otlp_http/langfuse:
+    endpoint: ${env:LANGFUSE_BASE_URL}/api/public/otel
+    auth:
+      authenticator: basic_auth/langfuse
+    headers:
+      x-langfuse-ingestion-version: "4"
+
+service:
+  extensions: [basic_auth/langfuse]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/genai, batch]
+      exporters: [otlp_http/langfuse]

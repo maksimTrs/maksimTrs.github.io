@@ -1,0 +1,14 @@
+# Local trace inbox: `docker compose -f observability/compose.yaml up -d` from the repo root.
+# Listens on localhost only; keys come from the git-ignored key file at the repo root.
+services:
+  collector:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/config.yaml:ro
+    env_file: ../.env
+    environment:
+      AI_FACTORY_ENV: local
+    ports:
+      - "127.0.0.1:4318:4318"
+    restart: unless-stopped
