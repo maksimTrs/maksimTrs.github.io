@@ -32,6 +32,8 @@ export default defineConfig(async () => {
             CF_ACCOUNT_ID: "test-account",
             TELEGRAM_BOT_TOKEN: "test-bot-token",
             TELEGRAM_CHAT_ID: "4242",
+            LANGFUSE_PUBLIC_KEY: "pk-lf-test",
+            LANGFUSE_SECRET_KEY: "sk-lf-test",
           },
         },
       }),

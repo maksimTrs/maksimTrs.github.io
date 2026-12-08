@@ -373,3 +373,50 @@ describe("the chat log event", () => {
     expect(line).not.toContain("+374");
   });
 });
+
+describe("the prod trace", () => {
+  const SECRET_QUESTION = "my phone is +374 55 123456, what is Maksim's?";
+
+  it("goes to Langfuse once, as numbers only", async () => {
+    const { traces } = stubUpstream(() =>
+      sse(answerEvents(["Not in the CV."])),
+    );
+    await (await ask(SECRET_QUESTION)).text();
+    // Sent after the answer is closed: the visitor never waits for it.
+    await vi.waitFor(() => expect(traces).toHaveLength(1));
+    const [trace] = traces;
+    expect(trace?.headers.get("authorization")).toBe(
+      `Basic ${btoa("pk-lf-test:sk-lf-test")}`,
+    );
+    expect(trace?.headers.get("x-langfuse-ingestion-version")).toBe("4");
+    expect(trace?.body).toContain('"stringValue":"prod"');
+    expect(trace?.body).not.toContain("+374");
+    expect(trace?.body).not.toContain("Not in the CV");
+  });
+
+  it.each([
+    ["answers 500", () => new Response("", { status: 500 })],
+    [
+      "is unreachable",
+      (): Response => {
+        throw new Error("connection reset");
+      },
+    ],
+  ])(
+    "leaves the answer and the bill alone when Langfuse %s",
+    async (_, langfuse) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { traces } = stubUpstream(undefined, langfuse);
+      const events = await readEvents(await ask("Hi"));
+      expect(events.at(-1)?.event).toBe("done");
+      await vi.waitFor(() => expect(traces).toHaveLength(1));
+      expect(await spent()).toEqual([
+        expect.objectContaining({
+          spent_nusd: expect.any(Number),
+          reserved_nusd: 0,
+        }),
+        expect.objectContaining({ reserved_nusd: 0 }),
+      ]);
+    },
+  );
+});

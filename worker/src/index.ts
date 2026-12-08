@@ -16,7 +16,7 @@ import {
 } from "./alerts";
 import { costOf, reserve, settle, type Reservation } from "./budget";
 import { hourly } from "./cron";
-import { logChat, type ChatOutcome } from "./events";
+import { logChat, type ChatEvent, type ChatOutcome } from "./events";
 import { deleteConversation, loadHistory, saveTurn } from "./history";
 import {
   consume,
@@ -30,6 +30,7 @@ import {
 import { emptyTally, openChat, tally, type Upstream } from "./model";
 import { CHAT_MODEL } from "./models";
 import { signSession, verifySession } from "./session";
+import { exportChat, langfuseOf, type Langfuse } from "./trace";
 import { MAX_TOKEN_LENGTH, verifyTurnstile } from "./turnstile";
 
 interface Secrets {
@@ -38,6 +39,7 @@ interface Secrets {
   ipSalt: string;
   upstream: Upstream;
   telegram: Telegram | null;
+  langfuse: Langfuse | null;
 }
 
 /** Counts a refusal, and alerts on the one that crosses its threshold, without holding up
@@ -258,7 +260,7 @@ async function chat(
       paused ? "chat: paused by a spend cap" : "chat: model call failed",
       opened.detail,
     );
-    logChat({
+    const event = {
       event: "chat",
       model: CHAT_MODEL,
       outcome: paused ? "paused" : "upstream_error",
@@ -266,7 +268,9 @@ async function chat(
       usage: null,
       costNusd: cost,
       latencyMs: Date.now() - started,
-    });
+    } as const;
+    logChat(event);
+    ctx.waitUntil(exportChat(secrets.langfuse, event, Date.now()));
     ctx.waitUntil(
       upstreamError(env.DB, secrets.telegram, now, {
         status: opened.status,
@@ -289,6 +293,7 @@ async function chat(
       question: message,
       started,
       telegram: secrets.telegram,
+      langfuse: secrets.langfuse,
       caps,
     }),
   );
@@ -312,6 +317,7 @@ async function relay(
     question: string;
     started: number;
     telegram: Telegram | null;
+    langfuse: Langfuse | null;
     caps: { dayNusd: number; monthNusd: number };
   },
 ): Promise<void> {
@@ -354,7 +360,7 @@ async function relay(
   } catch (error) {
     console.error("alerts: budget check failed", error);
   }
-  logChat({
+  const event: ChatEvent = {
     event: "chat",
     model: CHAT_MODEL,
     outcome,
@@ -362,13 +368,16 @@ async function relay(
     usage: counts.final ? counts.usage : null,
     costNusd: cost,
     latencyMs: Date.now() - turn.started,
-  });
+  };
+  logChat(event);
   try {
     await send(outcome === "ok" ? "done" : "error", { stopReason });
     await writer.close();
   } catch {
     // The visitor is gone; the turn is booked either way.
   }
+  // Last, after the answer is closed: the visitor never waits for the trace.
+  await exportChat(turn.langfuse, event, Date.now());
 }
 
 async function api(
@@ -434,6 +443,7 @@ async function api(
     ipSalt,
     upstream: { accountId, gatewayId, apiKey, gatewayToken },
     telegram: telegramOf(env),
+    langfuse: langfuseOf(env),
   };
   // Deleting stays possible while the chat is off: it is the visitor's right (PLAN section 6).
   if (pathname === "/api/conversation/delete") {

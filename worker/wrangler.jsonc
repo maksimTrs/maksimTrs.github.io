@@ -14,6 +14,8 @@
     "AI_GATEWAY_ID": "ai-factory-chat",
     // Filled in at deploy (deploy.yml, `--var` from the GitHub secret); empty = chat refuses.
     "CF_ACCOUNT_ID": "",
+    // Langfuse Cloud, US region: prod traces of chat calls (src/trace.ts), numbers only.
+    "LANGFUSE_BASE_URL": "https://us.cloud.langfuse.com",
   },
   // Set with `wrangler secret put`; the Worker refuses every API call while one is missing.
   "secrets": {
@@ -26,6 +28,9 @@
       // Owner alerts (src/alerts.ts): the bot from @BotFather and the owner's chat with it.
       "TELEGRAM_BOT_TOKEN",
       "TELEGRAM_CHAT_ID",
+      // Prod traces (src/trace.ts): a project key pair of Langfuse; the chat works without them.
+      "LANGFUSE_PUBLIC_KEY",
+      "LANGFUSE_SECRET_KEY",
     ],
   },
   // One hourly trigger (Workers Free: 5 per account): spike alerts every hour; at 05:00 UTC

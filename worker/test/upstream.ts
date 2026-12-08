@@ -9,6 +9,10 @@ export const SITEVERIFY =
 export const GATEWAY_MESSAGES =
   "https://gateway.ai.cloudflare.com/v1/test-account/ai-factory-chat/anthropic/v1/messages";
 
+/** Langfuse OTLP traces endpoint (LANGFUSE_BASE_URL in wrangler.jsonc). */
+export const LANGFUSE_TRACES =
+  "https://us.cloud.langfuse.com/api/public/otel/v1/traces";
+
 /** Telegram sendMessage with the fixture bot token (vitest.config.ts). */
 export const TELEGRAM_SEND =
   "https://api.telegram.org/bottest-bot-token/sendMessage";
@@ -130,13 +134,16 @@ export interface SentAlert {
 
 /**
  * Routes outbound fetches: siteverify passes, the gateway answers with `gateway`, Telegram
- * accepts. Returns the gateway requests and the Telegram messages seen, in order.
+ * accepts, Langfuse answers with `langfuse`. Returns the gateway requests, the Telegram
+ * messages and the trace exports seen, in order.
  */
 export function stubUpstream(
   gateway: GatewayHandler = () => sse(answerEvents(["Hello", " there."])),
+  langfuse: GatewayHandler = () => Response.json({}),
 ) {
   const seen: SeenRequest[] = [];
   const sent: SentAlert[] = [];
+  const traces: { headers: Headers; body: string }[] = [];
   const spy = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
@@ -153,9 +160,16 @@ export function stubUpstream(
         sent.push(await request.json());
         return Response.json({ ok: true });
       }
+      if (request.url === LANGFUSE_TRACES) {
+        traces.push({
+          headers: request.headers,
+          body: await request.clone().text(),
+        });
+        return langfuse(request);
+      }
       throw new Error(`unexpected outbound fetch: ${request.url}`);
     });
-  return { spy, seen, sent };
+  return { spy, seen, sent, traces };
 }
 
 /** The `i`-th gateway request; fails the test if there was none. */
