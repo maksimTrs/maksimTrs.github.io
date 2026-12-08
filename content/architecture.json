@@ -1,5 +1,5 @@
 {
-  "summary": "The visitor loads the static site from GitHub Pages; chat questions will go to a Cloudflare Worker that checks Turnstile and limits, keeps counters in D1, calls Claude Haiku through AI Gateway and alerts the owner in Telegram. Code goes from the developer machine through GitHub Actions to Pages. Traces from local, CI and prod will go to Langfuse.",
+  "summary": "The visitor loads the static site from GitHub Pages; chat questions will go to a Cloudflare Worker that checks Turnstile and limits, keeps counters in D1, calls Claude Haiku through AI Gateway and alerts the owner in Telegram. Code goes from the developer machine through GitHub Actions to Pages. Traces from local and CI runs go to Langfuse, and so will prod chat calls.",
   "boxes": [
     {
       "id": "visitor",
@@ -21,7 +21,7 @@
         { "text": "Hooks: gitleaks, lint, format", "status": "live" },
         { "text": "Skills and subagents", "status": "planned" },
         { "text": "Ollama for local evals", "status": "planned" },
-        { "text": "OTel Collector → Langfuse", "status": "planned" }
+        { "text": "OTel Collector → Langfuse", "status": "live" }
       ]
     },
     {
@@ -106,13 +106,13 @@
       "id": "observability",
       "title": "Observability",
       "ai": false,
-      "status": "planned",
+      "status": "live",
       "items": [
-        { "text": "Langfuse Cloud", "status": "planned" },
-        { "text": "Labels: local · ci · prod", "status": "planned" },
+        { "text": "Langfuse Cloud", "status": "live" },
+        { "text": "Labels: local · ci · prod", "status": "live" },
         {
           "text": "Tokens, cost, latency — no message text",
-          "status": "planned"
+          "status": "live"
         }
       ]
     }
