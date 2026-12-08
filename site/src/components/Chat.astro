@@ -336,11 +336,10 @@ const SUGGESTED = [
     return p;
   }
 
-  /** A locked chat takes no question, typed or suggested. */
+  /** A locked chat takes no question. Suggestions are gone by then: a lock follows a reply. */
   function setLocked(locked: boolean) {
     input.disabled = locked;
     send.disabled = locked;
-    for (const button of suggestions) button.disabled = locked;
   }
 
   function lock(placeholder: string, seconds?: number) {
@@ -386,7 +385,12 @@ const SUGGESTED = [
       buffer = parsed.rest;
       for (const { event, data } of parsed.events) {
         if (event === "text" && typeof data.text === "string") {
+          const atEnd =
+            conversation.scrollHeight - conversation.scrollTop <=
+            conversation.clientHeight + 24;
           answer.textContent += data.text;
+          // Follows the answer unless the visitor scrolled up to read.
+          if (atEnd) conversation.scrollTop = conversation.scrollHeight;
         } else if (event === "done") {
           return true;
         } else if (event === "error") {
@@ -488,6 +492,7 @@ const SUGGESTED = [
       session = saved;
       showConversation();
       if (saved.open) open();
+      conversation.scrollTop = conversation.scrollHeight;
     }
   }
 
@@ -516,7 +521,7 @@ const SUGGESTED = [
   }
 
   .chat[data-expanded] .conversation {
-    min-height: 520px;
+    contain-intrinsic-size: 0 520px;
   }
 
   /* Phone: full screen while asking; the keyboard shrinks the dynamic viewport, not the log. */
@@ -526,10 +531,6 @@ const SUGGESTED = [
     z-index: 10;
     height: 100dvh;
     border: 0;
-  }
-
-  .chat[data-fullscreen] .conversation {
-    overflow-y: auto;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -653,6 +654,14 @@ const SUGGESTED = [
     display: none;
   }
 
+  /* The log scrolls inside the chat: its length never stretches the chat or the profile beside
+     it. Size containment drops the content from the chat's height; flex-grow fills the rest. */
+  .conversation {
+    contain: size;
+    contain-intrinsic-size: 0 360px;
+    overflow-y: auto;
+  }
+
   .log {
     display: flex;
     flex-direction: column;
@@ -702,6 +711,12 @@ const SUGGESTED = [
     color: var(--color-accent);
   }
 
+  /* Suggestions start a conversation; once it has a message they are gone. */
+  .log:not(:empty) ~ .suggested-title,
+  .log:not(:empty) ~ .suggested {
+    display: none;
+  }
+
   .suggested-title {
     margin-top: 8px;
     font-size: 13px;
@@ -729,12 +744,7 @@ const SUGGESTED = [
     cursor: pointer;
   }
 
-  .suggested button:disabled {
-    color: var(--color-text-secondary);
-    cursor: not-allowed;
-  }
-
-  .suggested button:hover:enabled {
+  .suggested button:hover {
     border-color: var(--color-accent);
   }
 

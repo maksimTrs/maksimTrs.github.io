@@ -52,6 +52,52 @@ test("a suggested question is asked with one click", async ({ page }) => {
   ]);
 });
 
+test("suggestions show only before the first question", async ({ page }) => {
+  await stubChatBackend(page);
+  await startChat(page);
+  const suggested = chat(page).getByRole("list", { name: "Suggested" });
+  await expect(suggested).toBeVisible();
+  await ask(page, "Hi");
+  await expect(log(page)).toContainText("Hello there.");
+  await expect(suggested).toBeHidden();
+  await chat(page)
+    .getByRole("button", { name: /back to profile/i })
+    .click();
+  await expect(suggested).toBeHidden();
+  await page.reload();
+  await expect(log(page)).toContainText("Hello there.");
+  await expect(suggested).toBeHidden();
+});
+
+test("a long conversation scrolls inside the chat, the chat keeps its height", async ({
+  page,
+}) => {
+  const long = "A long answer about the tests of this site. ".repeat(12);
+  await stubChatBackend(page, { replies: [{ answer: [long] }] });
+  await startChat(page);
+  const height = async () => (await chat(page).boundingBox())?.height;
+  const back = chat(page).getByRole("button", { name: /back to profile/i });
+  const conversation = page.locator("[data-chat-conversation]");
+
+  await ask(page, "Question 1");
+  await expect(log(page)).toContainText(long.trim());
+  const expanded = await height();
+  await back.click();
+  const collapsed = await height();
+
+  for (let n = 2; n <= 6; n++) {
+    await ask(page, `Question ${String(n)}`);
+    await expect(log(page)).toContainText(`Question ${String(n)}`);
+  }
+  await expect(log(page).locator(".answer")).toHaveCount(6);
+  expect(await height()).toBe(expanded);
+  await back.click();
+  expect(await height()).toBe(collapsed);
+  expect(
+    await conversation.evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
+});
+
 test("429 locks the field with a timer from retry-after", async ({ page }) => {
   await stubChatBackend(page, {
     replies: [
@@ -73,7 +119,7 @@ test("429 locks the field with a timer from retry-after", async ({ page }) => {
   await expect(chat(page).getByRole("button", { name: "Send" })).toBeDisabled();
   await expect(
     chat(page).getByRole("button", { name: "How is this site tested?" }),
-  ).toBeDisabled();
+  ).toBeHidden();
 });
 
 for (const [until, text, placeholder] of [
