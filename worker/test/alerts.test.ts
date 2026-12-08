@@ -295,7 +295,10 @@ describe("spike counters", () => {
       await vi.waitFor(async () => expect(await countOf("spike_429")).toBe(6));
 
       await runCron(Math.ceil(Date.now() / HOUR_MS) * HOUR_MS);
-      expect(kinds()).toEqual(["spike_429"]);
+      // The next hour may be 05:00 UTC, when the cron also sends the daily digest.
+      expect(kinds().filter((kind) => kind !== "daily_digest")).toEqual([
+        "spike_429",
+      ]);
     });
   });
 });

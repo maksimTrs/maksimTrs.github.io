@@ -36,3 +36,7 @@ site/playwright-report/
 site/test-results/
 site/lighthouse-report/
 site/.lighthouseci/
+
+# Evals (promptfoo): local run results
+evals/results*.json
+evals/results*.log

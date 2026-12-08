@@ -4,17 +4,15 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { Stream } from "@anthropic-ai/sdk/streaming";
-import { MAX_OUTPUT_TOKENS, type Usage } from "./budget";
+import type { Usage } from "./budget";
+import { chatParams, type Turn } from "./chat-params";
 import { CHAT_MODEL } from "./models";
 import { SYSTEM_PROMPT } from "./prompt";
 
+export type { Turn };
+
 /** Past turns sent with a question: 3 question/answer pairs. */
 export const HISTORY_TURNS = 6;
-
-export interface Turn {
-  role: "user" | "assistant";
-  text: string;
-}
 
 export interface Upstream {
   accountId: string;
@@ -71,22 +69,7 @@ export async function openChat(
   });
   try {
     const events = await client.messages.create({
-      model: CHAT_MODEL,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      // Thinking would spend the 400-token cap before the answer; a short answer needs none.
-      thinking: { type: "disabled" },
-      output_config: { effort: "low" },
-      system: [
-        {
-          type: "text",
-          text: SYSTEM_PROMPT,
-          cache_control: { type: "ephemeral" },
-        },
-      ],
-      messages: [
-        ...history.map((turn) => ({ role: turn.role, content: turn.text })),
-        { role: "user" as const, content: message },
-      ],
+      ...chatParams(CHAT_MODEL, SYSTEM_PROMPT, history, message),
       stream: true,
     });
     return { ok: true, events };

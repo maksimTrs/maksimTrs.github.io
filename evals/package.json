@@ -1,0 +1,16 @@
+{
+  "name": "evals",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "eval": "promptfoo eval --no-cache --no-progress-bar",
+    "view": "promptfoo view"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "promptfoo": "0.127.0"
+  }
+}
