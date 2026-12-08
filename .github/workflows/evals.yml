@@ -1,14 +1,17 @@
-# Chat evals (PLAN stage 3, section 7): promptfoo mini-set against the real model, paid from
-# the `evals` Console workspace. Runs only when a maintainer adds the `evals` label (adding a
-# label needs triage rights) or starts it by hand — never on every push. Not a required check.
-# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets.
+# Chat evals (PLAN stages 3 and 6): promptfoo against the real model, paid from the `evals`
+# Console workspace. A gate on every PR to main: `changes` (free) checks whether the PR touches
+# what the chat says or how it is graded; only then the paid `evals` job runs. The `evals` label
+# forces a run. `evals-gate` is the required check: it always reports, so a PR that does not
+# touch the chat is not left waiting, and it is red when evals fail or could not run.
+# Any `labeled` event re-runs the whole gate, so adding another label cannot turn a red gate green.
+# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets, so its evals fail.
 # Every chat call also goes to Langfuse as a numbers-only span, environment `ci` (PLAN stage 4),
 # through the same Collector config as the local one (observability/).
 name: Evals
 
 on:
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, labeled]
     branches: [main]
   workflow_dispatch:
 
@@ -23,9 +26,41 @@ defaults:
     shell: bash # -eo pipefail: `cmd | tee` fails when cmd fails
 
 jobs:
+  changes:
+    name: evals-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      chat: ${{ steps.files.outputs.chat }}
+    steps:
+      # Inputs of the system prompt and the request (worker/src/prompt.ts, models.ts,
+      # chat-params.ts, budget.ts), the eval set itself and this workflow.
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || jq -e 'index("evals")' <<<"$LABELS" >/dev/null; then
+            echo "chat=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' >files.txt
+          pattern='^(content/(resume\.md|pipeline\.json)|config/models\.yaml|worker/src/(prompt|models|chat-params|budget)\.ts|evals/|\.github/workflows/evals\.yml$)'
+          if grep -E "$pattern" files.txt; then
+            echo "chat=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "chat=false" >>"$GITHUB_OUTPUT"
+            echo "No chat inputs changed: evals not needed." >>"$GITHUB_STEP_SUMMARY"
+          fi
+
   evals:
     name: evals
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'evals'
+    needs: changes
+    if: needs.changes.outputs.chat == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -75,6 +110,9 @@ jobs:
         run: |
           docker stop --time 20 collector
           docker logs collector
+      - name: Cost of the run
+        if: always() && hashFiles('evals/results.json') != ''
+        run: node summary.ts results.json | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -82,3 +120,19 @@ jobs:
           path: evals/results.json
           retention-days: 14
           if-no-files-found: ignore
+
+  gate:
+    name: evals-gate
+    needs: [changes, evals]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      # Green when evals passed, or were not needed; red on failure, cancel, or a broken `changes`.
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          EVALS: ${{ needs.evals.result }}
+        run: |
+          echo "changes: $CHANGES, evals: $EVALS"
+          [ "$CHANGES" = success ] && { [ "$EVALS" = success ] || [ "$EVALS" = skipped ]; }

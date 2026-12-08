@@ -46,8 +46,7 @@
         },
         { "text": "Deploy to Pages", "status": "live" },
         { "text": "AI review — Claude Code on Pro", "status": "live" },
-        { "text": "Evals — promptfoo on labelled PRs", "status": "live" },
-        { "text": "Evals — DeepEval nightly", "status": "planned" },
+        { "text": "Evals — promptfoo gate on chat changes", "status": "live" },
         { "text": "Deploy the Worker", "status": "live" }
       ]
     },
