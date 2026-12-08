@@ -2,6 +2,8 @@
 # the `evals` Console workspace. Runs only when a maintainer adds the `evals` label (adding a
 # label needs triage rights) or starts it by hand — never on every push. Not a required check.
 # `pull_request`, not `pull_request_target`: a fork's PR gets no secrets.
+# Every chat call also goes to Langfuse as a numbers-only span, environment `ci` (PLAN stage 4),
+# through the same Collector config as the local one (observability/).
 name: Evals
 
 on:
@@ -44,10 +46,35 @@ jobs:
       # provider.ts imports worker/src/chat-params.ts, whose type imports need the SDK there too.
       - run: npm ci
         working-directory: worker
+      # A step, not a service container: services start before checkout, without the config.
+      # Keys go in by name (-e VAR), never in the command line.
+      - name: Start the OTel Collector
+        id: collector
+        working-directory: .
+        env:
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          AI_FACTORY_ENV: ci
+        run: |
+          docker run --detach --name collector --publish 127.0.0.1:4318:4318             --volume "$PWD/observability/collector.yaml:/etc/otelcol/config.yaml:ro"             --env LANGFUSE_BASE_URL --env LANGFUSE_PUBLIC_KEY --env LANGFUSE_SECRET_KEY             --env AI_FACTORY_ENV             ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0             --config=/etc/otelcol/config.yaml
+          for _ in $(seq 30); do
+            curl --silent --fail --output /dev/null --header 'content-type: application/json'               --data '{}' http://127.0.0.1:4318/v1/traces && exit 0
+            sleep 1
+          done
+          docker logs collector
+          exit 1
       - run: npm run eval -- --output results.json
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVALS_KEY }}
           PROMPTFOO_DISABLE_TELEMETRY: "1"
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:4318
+      # SIGTERM makes the Collector send its last batch before it exits.
+      - name: Stop the OTel Collector
+        if: always() && steps.collector.outcome == 'success'
+        run: |
+          docker stop --time 20 collector
+          docker logs collector
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
