@@ -64,7 +64,7 @@ export async function readLimits(db: D1Database): Promise<Limits | null> {
     return null;
   }
   return {
-    chatEnabled: s.chat_enabled === "on",
+    chatEnabled: s.chat_enabled !== "off",
     ...(thresholds as Omit<Limits, "chatEnabled" | "spikeThresholds">),
     spikeThresholds: {
       spike_429: positiveInt(s[SPIKE_SETTINGS.spike_429]),
