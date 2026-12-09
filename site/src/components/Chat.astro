@@ -335,12 +335,36 @@ const SUGGESTED = [
     log.append(p);
     if (scroll) {
       p.scrollIntoView({ block: "nearest" });
-      // To the very end, past the log's padding and gap: the answer that streams in next
-      // must start "at the end", or it is taken for a visitor who scrolled up to read.
-      conversation.scrollTop = conversation.scrollHeight;
+      toEnd();
     }
     return p;
   }
+
+  // The log follows a streaming answer until the visitor scrolls up to read. A flag, not a
+  // pixel threshold at each chunk: the cursor and the gaps grow the log by about a line
+  // before the first chunk, which a threshold took for a visitor who had scrolled away.
+  let follow = true;
+  let pinnedTop = 0;
+
+  function toEnd() {
+    conversation.scrollTop = conversation.scrollHeight;
+    pinnedTop = conversation.scrollTop;
+    follow = true;
+  }
+
+  conversation.addEventListener(
+    "scroll",
+    () => {
+      const atEnd =
+        conversation.scrollHeight -
+          conversation.scrollTop -
+          conversation.clientHeight <=
+        24;
+      // Our own scroll to the end never moves up; only the visitor's does.
+      follow = atEnd || conversation.scrollTop >= pinnedTop - 1;
+    },
+    { passive: true },
+  );
 
   /** A locked chat takes no question. Suggestions are gone by then: a lock follows a reply. */
   function setLocked(locked: boolean) {
@@ -392,12 +416,9 @@ const SUGGESTED = [
       buffer = parsed.rest;
       for (const { event, data } of parsed.events) {
         if (event === "text" && typeof data.text === "string") {
-          const atEnd =
-            conversation.scrollHeight - conversation.scrollTop <=
-            conversation.clientHeight + 24;
           answer.textContent += data.text;
           // Follows the answer unless the visitor scrolled up to read.
-          if (atEnd) conversation.scrollTop = conversation.scrollHeight;
+          if (follow) toEnd();
         } else if (event === "done") {
           return true;
         } else if (event === "withheld") {
@@ -427,8 +448,10 @@ const SUGGESTED = [
         res.ok &&
         res.headers.get("content-type")?.startsWith("text/event-stream")
       ) {
-        const answer = bubble("answer");
+        const answer = bubble("answer", "", false);
         answer.classList.add("streaming");
+        // After the cursor: the bubble is a line tall only now.
+        toEnd();
         const finished = await stream(res, answer);
         answer.classList.remove("streaming");
         const text = answer.textContent;
