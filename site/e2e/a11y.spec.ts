@@ -37,7 +37,7 @@ test("Under the hood, open, has no WCAG A/AA violations", async ({ page }) => {
   await expectNoViolations(page);
 });
 
-// The consent screen is hidden without ?chat=1, so axe would skip it on "/".
+// ?chat=1 shows the consent screen even in a build with CHAT_PUBLIC=false.
 test("chat consent screen has no WCAG A/AA violations", async ({ page }) => {
   await page.goto("/?chat=1");
   await expectNoViolations(page);
