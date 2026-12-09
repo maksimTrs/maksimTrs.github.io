@@ -140,7 +140,7 @@
       ],
       "limits": [
         { "text": "Separate API workspace with its own monthly cap", "status": "live" },
-        { "text": "Paid run only when the chat changes; cost in the job summary", "status": "live" }
+        { "text": "Paid runs only on chat changes or by label; cost in the job summary", "status": "live" }
       ]
     },
     {
@@ -206,17 +206,17 @@
       "runs": [
         { "text": "OpenTelemetry Collector — local and CI", "status": "live" },
         { "text": "Langfuse Cloud", "status": "live" },
-        { "text": "Telegram bot (alerts)", "status": "planned" }
+        { "text": "Telegram bot (alerts)", "status": "live" }
       ],
       "checks": [
         { "text": "Labels: local · ci · prod", "status": "live" },
         { "text": "Cost per run and per day", "status": "live" },
         { "text": "Prod traces carry no message text", "status": "live" },
-        { "text": "Budget and abuse spikes → Telegram in minutes", "status": "planned" }
+        { "text": "Budget and abuse spikes → Telegram in minutes", "status": "live" }
       ],
       "limits": [
         { "text": "Langfuse free tier", "status": "live" },
-        { "text": "Alerts are deduplicated — an attack is not a message flood", "status": "planned" }
+        { "text": "Alerts are deduplicated — an attack is not a message flood", "status": "live" }
       ]
     }
   ],
