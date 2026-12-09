@@ -3,7 +3,9 @@
 // holds the shape.
 import type { Usage } from "./budget";
 
-export type ChatOutcome = "ok" | "paused" | "upstream_error" | "stream_error";
+/** `withheld`: the answer started to print the prompt and was cut (src/leak.ts). */
+export type ChatOutcome =
+  "ok" | "paused" | "upstream_error" | "stream_error" | "withheld";
 
 export interface ChatEvent {
   event: "chat";

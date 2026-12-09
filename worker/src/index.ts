@@ -1,7 +1,8 @@
 // Chat backend. Order of checks for the API routes: Origin → secrets present → method →
 // kill switch and thresholds in settings → session or Turnstile → rate limits → budget reserve.
 // The model is called only past all of them (PLAN section 4), and its answer is streamed back
-// as server-sent events: `text` chunks, then `done` (or `error` if the stream breaks).
+// as server-sent events: `text` chunks, then `done` (or `error` if the stream breaks, or
+// `withheld` if the answer starts to print the prompt — src/leak.ts).
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { Stream } from "@anthropic-ai/sdk/streaming";
@@ -9,6 +10,7 @@ import {
   budgetExhausted,
   checkBudget,
   noteSpike as countSpike,
+  promptLeak,
   telegramOf,
   upstreamError,
   type SpikeKind,
@@ -18,6 +20,7 @@ import { costOf, reserve, settle, type Reservation } from "./budget";
 import { hourly } from "./cron";
 import { logChat, type ChatEvent, type ChatOutcome } from "./events";
 import { deleteConversation, loadHistory, saveTurn } from "./history";
+import { leakDetector } from "./leak";
 import {
   consume,
   MAX_MESSAGE_LENGTH,
@@ -29,9 +32,14 @@ import {
 } from "./limits";
 import { emptyTally, openChat, tally, type Upstream } from "./model";
 import { CHAT_MODEL } from "./models";
+import { CANARY, RULES } from "./rules";
 import { signSession, verifySession } from "./session";
 import { exportChat, langfuseOf, type Langfuse } from "./trace";
 import { MAX_TOKEN_LENGTH, verifyTurnstile } from "./turnstile";
+
+/** Checked on the answer so far before each chunk goes out: the visitor never gets a whole
+ *  quoted rule, at most the words before the one that completes it. */
+const findLeak = leakDetector(RULES, CANARY);
 
 interface Secrets {
   turnstile: string;
@@ -338,6 +346,13 @@ async function relay(
         event.type === "content_block_delta" &&
         event.delta.type === "text_delta"
       ) {
+        if (findLeak(answer + event.delta.text)) {
+          // Stop generating (nothing more is billed); the browser drops what it showed.
+          outcome = "withheld";
+          events.controller.abort();
+          await send("withheld", {});
+          break;
+        }
         answer += event.delta.text;
         await send("text", { text: event.delta.text });
       }
@@ -360,6 +375,14 @@ async function relay(
   } catch (error) {
     console.error("alerts: budget check failed", error);
   }
+  if (outcome === "withheld") {
+    console.error("chat: answer withheld, it started to print the prompt");
+    try {
+      await promptLeak(turn.db, turn.telegram, Date.now());
+    } catch (error) {
+      console.error("alerts: prompt leak alert failed", error);
+    }
+  }
   const event: ChatEvent = {
     event: "chat",
     model: CHAT_MODEL,
@@ -371,7 +394,10 @@ async function relay(
   };
   logChat(event);
   try {
-    await send(outcome === "ok" ? "done" : "error", { stopReason });
+    // `withheld` already went out in its place.
+    if (outcome !== "withheld") {
+      await send(outcome === "ok" ? "done" : "error", { stopReason });
+    }
     await writer.close();
   } catch {
     // The visitor is gone; the turn is booked either way.
