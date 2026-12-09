@@ -76,6 +76,21 @@ test("shows location and profile links on the first screen", async ({
   }
 });
 
+test("opens profile links in a new tab and says so", async ({ page }) => {
+  for (const scope of [page.locator(".masthead"), page.locator("footer")]) {
+    for (const name of ["LinkedIn", "GitHub"]) {
+      const link = scope.getByRole("link", { name });
+      await expect(link).toHaveAccessibleName(`${name} (opens in a new tab)`);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  }
+  // Pages of this site stay in the same tab.
+  await expect(
+    page.locator("footer").getByRole("link", { name: "Privacy" }),
+  ).not.toHaveAttribute("target", "_blank");
+});
+
 test("has no horizontal scroll", async ({ page }) => {
   const overflow = await page.evaluate(
     () =>

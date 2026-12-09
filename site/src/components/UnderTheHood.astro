@@ -3,13 +3,15 @@ import ArchitectureDiagram from "./ArchitectureDiagram.astro";
 import PipelineGraph from "./PipelineGraph.astro";
 import type { Architecture } from "../lib/architecture";
 import type { Pipeline } from "../lib/pipeline";
+import type { ProjectStat } from "../lib/project-stats";
 
 interface Props {
   pipeline: Pipeline;
   architecture: Architecture;
+  stats: ProjectStat[];
 }
 
-const { pipeline, architecture } = Astro.props;
+const { pipeline, architecture, stats } = Astro.props;
 ---
 
 <section id="project" aria-labelledby="project-title">
@@ -21,6 +23,14 @@ const { pipeline, architecture } = Astro.props;
         deterministic tests and AI evals check it, and every model call is
         traced and costed.
       </p>
+      <dl class="stats">
+        {stats.map((stat) => (
+          <div>
+            <dt>{stat.value}</dt>
+            <dd>{stat.label}</dd>
+          </div>
+        ))}
+      </dl>
       <button
         type="button"
         class="toggle cta"
@@ -199,6 +209,29 @@ const { pipeline, architecture } = Astro.props;
     font-size: 17px;
     line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  /* Seen while the section is closed: how serious the checks are, before the button. */
+  .stats {
+    align-self: stretch;
+    margin: 4px 0 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px 24px;
+  }
+
+  .stats dt {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 30px;
+    white-space: nowrap;
+  }
+
+  .stats dd {
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
   }
 
   #hood-body {

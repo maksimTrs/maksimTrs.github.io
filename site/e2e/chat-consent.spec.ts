@@ -13,9 +13,10 @@ test("shows the AI notice and loads Turnstile only after Start chat", async ({
   await expect(chat(page)).toContainText("Claude by Anthropic");
   await expect(chat(page)).toContainText("under 16");
   await expect(chat(page)).toContainText("you agree to this. Privacy notice");
-  await expect(
-    chat(page).getByRole("link", { name: "Privacy notice" }),
-  ).toHaveAttribute("href", "/privacy");
+  const privacy = chat(page).getByRole("link", { name: "Privacy notice" });
+  await expect(privacy).toHaveAttribute("href", "/privacy");
+  // Read mid-consent: a new tab keeps the chat where it was.
+  await expect(privacy).toHaveAttribute("target", "_blank");
   await expect(chat(page).getByRole("textbox")).toBeHidden();
   await page.waitForLoadState("networkidle");
   expect(seen.turnstile).toEqual([]);

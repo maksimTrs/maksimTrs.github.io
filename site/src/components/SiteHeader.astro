@@ -9,6 +9,9 @@ import { CV_PDF } from "../lib/cv";
     <a href="#project">Under the hood</a>
   </nav>
   <a class="download" href={`/${CV_PDF}`} download>
+    <svg viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M6 1.5v7M2.5 5.5 6 9l3.5-3.5M2 11h8" />
+    </svg>
     Download CV
   </a>
 </header>
@@ -41,13 +44,39 @@ import { CV_PDF } from "../lib/cv";
     text-decoration: none;
   }
 
+  /* The recruiter's main action: filled with the accent, the only filled control on the page. */
   .download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 16px;
-    border: 1px solid var(--color-text);
+    border: 1px solid var(--color-accent);
+    background: var(--color-accent);
+    color: #ffffff;
     font-family: var(--font-display);
     font-size: 13px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .download svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  .download:hover,
+  .download:focus-visible {
+    border-color: #173a9e;
+    background: #173a9e;
+    text-decoration: none;
+  }
+
+  .download:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
   }
 
   @media (max-width: 640px) {

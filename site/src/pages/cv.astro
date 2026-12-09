@@ -128,7 +128,7 @@ const { Content } = await render(entry);
 
   @page {
     size: A4;
-    margin: 12mm 14mm;
+    margin: 10mm 14mm;
   }
 
   @media print {
@@ -170,6 +170,12 @@ const { Content } = await render(entry);
     .cv :global(li),
     .cv :global(tr) {
       break-inside: avoid;
+    }
+
+    /* Short course titles: two columns keep the PDF within two pages. */
+    .cv :global(#certifications + ul) {
+      columns: 2;
+      column-gap: 24pt;
     }
 
     .cv :global(a) {

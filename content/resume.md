@@ -11,9 +11,9 @@ lead: >-
   a Claude Code framework that writes test scenarios, checks UI and keeps tests up to date.
 metrics:
   - value: "~70%"
-    label: less time to generate test scenarios
+    label: less time to generate test scenarios — with my Claude Code framework for the JetBrains QA team
   - value: "+10–40%"
-    label: unit test coverage
+    label: unit test coverage — from the AI agents I built for JetBrains developers
   - value: "10+"
     label: years in QA
 ---
@@ -96,11 +96,17 @@ Document workflow and MDM integrations — SQL, SOAP/WSDL requests, XML in MS Bi
 
 ---
 
+## Projects
+
+**AI Factory** — this portfolio site with an AI chat about my CV, written by Claude Code and checked by hooks, CI (Playwright, axe, Lighthouse), AI code review, promptfoo evals and red team; a budget-capped Cloudflare Worker, traces in Langfuse. [github.com/maksimTrs/maksimTrs.github.io](https://github.com/maksimTrs/maksimTrs.github.io)
+
+---
+
 ## Skills
 
 - **Programming languages:** Kotlin, Java, TypeScript
 - **Test automation:** Playwright, Cypress, Selenium, REST Assured, TestNG, Maven, Gradle, Cucumber, Docker, Docker Compose, Selenium Grid
-- **AI-assisted QA:** Claude Code agents, subagents and skills; Claude Code GitHub Actions for automated PR analysis; integration of MCP servers (YouTrack, Figma Dev Mode, Playwright, Chrome DevTools, semantic code search)
+- **AI-assisted QA:** Claude Code agents, subagents and skills; Claude Code GitHub Actions for automated PR analysis; integration of MCP servers (YouTrack, Figma Dev Mode, Playwright, Chrome DevTools, semantic code search); LLM evals (promptfoo); red teaming of LLM apps; LLM observability (OpenTelemetry, Langfuse)
 - **Methodologies:** Agile (Scrum, Kanban)
 - **Manual testing:** GUI and API testing, regression testing, exploratory testing, writing test cases and test plans, database testing
 - **Tools:** Postman, Swagger, Fiddler Classic, SoapUI, Kibana, Jira, YouTrack, Confluence, Zephyr Squad, Linux administration
@@ -122,6 +128,11 @@ Document workflow and MDM integrations — SQL, SOAP/WSDL requests, XML in MS Bi
 
 ## Certifications
 
+- The Complete Agentic AI Engineering Course
+- The Production-Grade End-to-End DevSecOps Project
+- Playwright API Testing Mastery with TypeScript
+- Playwright JS/TS Automation Testing from Scratch & Framework
+- Master API Testing and Automation using TypeScript
 - GitHub Actions
 - Selenium Java
 - Cypress: Web Automation Testing from Zero to Hero

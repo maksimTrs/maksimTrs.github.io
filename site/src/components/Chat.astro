@@ -3,6 +3,7 @@
 // flag: shown to everyone when it is on, otherwise only with `?chat=1`; with neither, a
 // static "Coming soon". The flag hides the chat, it does not protect the API.
 import { CHAT_PUBLIC } from "astro:env/client";
+import NewTabLink from "./NewTabLink.astro";
 
 const SUGGESTED = [
   "Какие AI-инструменты он создал в JetBrains?",
@@ -41,8 +42,7 @@ const SUGGESTED = [
     <div class="notice">
       <p>
         <strong>You’re chatting with an AI assistant</strong> (Claude by
-        Anthropic), not with Maksim. Answers can be wrong — the CV is the source
-        of truth.
+        Anthropic). Answers can be wrong — the CV is the source of truth.
       </p>
       <p>
         Your messages are processed by Anthropic and Cloudflare (USA) and stored
@@ -55,8 +55,8 @@ const SUGGESTED = [
     </button>
     <p class="note">
       By clicking “Start chat” you agree to this.{" "}
-      <a href="/privacy">Privacy notice</a> · You can delete your conversation
-      at any time.
+      <NewTabLink href="/privacy">Privacy notice</NewTabLink> · You can delete
+      your conversation during the session.
     </p>
     <!-- Turnstile draws its widget here, and only after the click. -->
     <div data-chat-turnstile></div>
@@ -470,7 +470,7 @@ const SUGGESTED = [
         showGate("Conversation deleted.");
       } else if (res.status === 401) {
         showGate(
-          "Your session had ended, so it couldn’t be deleted here. Messages are removed after 30 days, or ask on LinkedIn.",
+          "Your session had ended, so it couldn’t be deleted here. It will be removed automatically after 30 days.",
         );
       } else {
         throw new Error(`delete refused: ${String(res.status)}`);

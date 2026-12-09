@@ -38,6 +38,9 @@ const LINKS: Record<string, { d: string; at?: [number, number] }> = {
   "worker>telegram": { d: "M864 80 H928", at: [867, 72] },
   "worker>observability": { d: "M864 130 H900 V470 H928", at: [870, 425] },
   "dev>observability": { d: "M120 550 V620 H1033 V552", at: [430, 614] },
+  // Below D1, then up between the Worker's trace line and Observability to Anthropic.
+  "actions>anthropic": { d: "M544 505 H915 V362", at: [566, 499] },
+  "actions>observability": { d: "M544 530 H928", at: [566, 524] },
 };
 
 const must = <T,>(value: T | undefined, what: string): T => {
@@ -79,7 +82,7 @@ const steps = flows.map((f) => ({
     <h3>Architecture</h3>
     <p>
       Where each part runs and what it talks to. Blue = paid AI calls, dashed
-      line = traces, dashed box = planned, not built yet.
+      line = traces.
     </p>
   </div>
   <figure>
