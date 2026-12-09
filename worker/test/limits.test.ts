@@ -157,6 +157,50 @@ describe("visitor layer: new sessions per hour", () => {
   });
 });
 
+describe("Delete conversation does not reset the visitor's limits", () => {
+  // A visitor stopped by the session limit deletes the conversation and starts again: the
+  // new session gets a fresh session counter, but the visitor's day and session counters
+  // stay — delete removes messages only. Thresholds: 3 per session, 5 a day, 2 sessions/hour.
+  const headers = (ip: string, token?: string) => ({
+    "cf-connecting-ip": ip,
+    "user-agent": "ua",
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  });
+  const startSession = (ip: string) =>
+    post("/api/session", { turnstileToken: "tt" }, headers(ip));
+  const remove = (ip: string, token: string) =>
+    post("/api/conversation/delete", {}, headers(ip, token));
+  const tokenOf = async (res: Response) =>
+    ((await res.json()) as { token: string }).token;
+
+  it("stops the visitor at the day and session limits however often they delete", async () => {
+    const ip = newVisitorIp();
+
+    const first = await tokenOf(await startSession(ip));
+    for (let i = 0; i < 3; i++)
+      expect((await chat(first, { ip })).status).toBe(200);
+    expect(await (await chat(first, { ip })).json()).toMatchObject({
+      scope: "session",
+    });
+    expect((await remove(ip, first)).status).toBe(200);
+
+    // The second session: 2 more messages reach the day limit of 5, not 3 more.
+    const second = await tokenOf(await startSession(ip));
+    for (let i = 0; i < 2; i++)
+      expect((await chat(second, { ip })).status).toBe(200);
+    const dayLimit = await chat(second, { ip });
+    expect(dayLimit.status).toBe(429);
+    expect(await dayLimit.json()).toMatchObject({ scope: "visitor" });
+    expect((await remove(ip, second)).status).toBe(200);
+
+    // A third session in the hour is refused before any message.
+    const third = await startSession(ip);
+    expect(third.status).toBe(429);
+    expect(await third.json()).toMatchObject({ scope: "visitor" });
+    expect(modelCalls()).toBe(5);
+  });
+});
+
 describe("global budget", () => {
   const worst = worstCaseCostNusd();
   const usd = (nusd: number) => (nusd / 1e9).toFixed(9);
