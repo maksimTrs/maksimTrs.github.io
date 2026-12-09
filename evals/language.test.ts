@@ -29,6 +29,11 @@ test("Russian with English tool names is Russian", () => {
     detectLanguage("Максим пишет автотесты на Kotlin с Playwright и настраивает GitHub Actions."),
     "ru",
   );
+  // A real chat answer (PR #58 gate) with more Latin letters than Cyrillic ones.
+  assert.equal(
+    detectLanguage("По CV Максима, он работал с MS SQL, PostgreSQL и MongoDB."),
+    "ru",
+  );
 });
 
 // A real chat answer that once came back `unknown`: no function words at all.
