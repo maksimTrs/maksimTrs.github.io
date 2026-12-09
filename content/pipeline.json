@@ -122,7 +122,8 @@
         "evals.yml:changes",
         "evals.yml:evals",
         "evals.yml:gate",
-        "harness-evals.yml:harness-evals"
+        "harness-evals.yml:harness-evals",
+        "redteam.yml:redteam"
       ],
       "title": "Evals — testing the AI",
       "what": "Non-deterministic checks for the chat (does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?) and for the coding agent itself: does Claude Code keep this repo’s rules?",

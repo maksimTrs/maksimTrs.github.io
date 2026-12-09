@@ -1,0 +1,68 @@
+# Red-team of the chat (PLAN stage 7): replays the committed attack set (evals/redteam/
+# redteam.yaml) against the real model — prompt leaks, off-topic role-play, invented facts,
+# contact details, prompt injection and encoded attacks — graded by Sonnet and by a deterministic
+# check that no rule of the prompt is quoted. Paid from the `evals` Console workspace.
+# Runs when a maintainer adds the `redteam` label (adding a label needs triage rights), or by
+# hand. Not a required check: a green run is required once, before the chat goes public.
+# promptfoo's cloud stays off (evals/redteam/promptfoo.ts).
+# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets.
+name: Red team
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: redteam-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: `cmd | tee` fails when cmd fails
+
+jobs:
+  redteam:
+    name: redteam
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'redteam' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: evals/.node-version
+          cache: npm
+          cache-dependency-path: evals/package-lock.json
+      - run: npm ci
+      # provider.ts imports worker/src/chat-params.ts, whose type imports need the SDK there too.
+      - run: npm ci
+        working-directory: worker
+      # The deterministic checks first: free, and a broken one would make the paid run useless.
+      - run: npm test
+      - run: npm run redteam -- --output results.json
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVALS_KEY }}
+      - name: Cost of the run
+        if: always() && hashFiles('evals/results.json') != ''
+        run: node summary.ts results.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: redteam-results
+          path: evals/results.json
+          retention-days: 14
+          if-no-files-found: ignore
