@@ -1,5 +1,5 @@
 {
-  "summary": "The visitor loads the static site from GitHub Pages; chat questions will go to a Cloudflare Worker that checks Turnstile and limits, keeps counters in D1, calls Claude Haiku through AI Gateway and alerts the owner in Telegram. Code goes from the developer machine through GitHub Actions to Pages. Traces from local and CI runs go to Langfuse, and so will prod chat calls.",
+  "summary": "The visitor loads the static site from GitHub Pages; chat questions go to a Cloudflare Worker that checks Turnstile and limits, keeps counters in D1, calls Claude Haiku through AI Gateway and alerts the owner in Telegram. Code goes from the developer machine through GitHub Actions to Pages and the Worker. Traces from local, CI and prod runs go to Langfuse; prod traces carry no chat text.",
   "boxes": [
     {
       "id": "visitor",

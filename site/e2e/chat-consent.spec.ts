@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { chat, stubChatBackend } from "./chat-stub";
 
-// The consent screen behind ?chat=1. Turnstile and the Worker are stubbed: the test checks
+// The consent screen (?chat=1 shows it even with CHAT_PUBLIC=false). Turnstile and the Worker are stubbed: the test checks
 // the site's side of the flow, the Worker's side is covered by worker/ Vitest.
 
 test("shows the AI notice and loads Turnstile only after Start chat", async ({
@@ -60,7 +60,7 @@ test("a switched-off chat says 'temporarily unavailable' at Start chat", async (
   );
 });
 
-test("loads nothing from Turnstile without ?chat=1", async ({ page }) => {
+test("loads nothing from Turnstile before Start chat", async ({ page }) => {
   const seen = await stubChatBackend(page);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
