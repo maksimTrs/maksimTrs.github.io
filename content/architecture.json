@@ -47,6 +47,7 @@
         { "text": "AI review — Claude Code on Pro", "status": "live" },
         { "text": "Evals — promptfoo gate on chat changes", "status": "live" },
         { "text": "Harness evals — Claude Code keeps the rules", "status": "live" },
+        { "text": "Red team — attacks on the chat, by label", "status": "live" },
         { "text": "Deploy the Worker", "status": "live" }
       ]
     },
@@ -67,7 +68,7 @@
       "title": "AI Gateway",
       "ai": true,
       "status": "planned",
-      "items": [{ "text": "Policies (spend cap), logs", "status": "planned" }]
+      "items": [{ "text": "Spend limit, logs", "status": "planned" }]
     },
     {
       "id": "d1",
@@ -84,10 +85,10 @@
       "id": "anthropic",
       "title": "Anthropic API",
       "ai": true,
-      "status": "planned",
+      "status": "live",
       "items": [
         { "text": "Chat workspace — Haiku, monthly cap", "status": "planned" },
-        { "text": "Evals workspace — its own cap", "status": "planned" },
+        { "text": "Evals workspace — its own cap", "status": "live" },
         { "text": "Spend alerts by email", "status": "planned" }
       ]
     },
@@ -95,10 +96,10 @@
       "id": "telegram",
       "title": "Telegram · alerts",
       "ai": false,
-      "status": "planned",
+      "status": "live",
       "items": [
-        { "text": "Budget, error and abuse spikes", "status": "planned" },
-        { "text": "Aggregates only, no chat text", "status": "planned" }
+        { "text": "Budget, error and abuse spikes", "status": "live" },
+        { "text": "Aggregates only, no chat text", "status": "live" }
       ]
     },
     {
