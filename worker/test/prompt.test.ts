@@ -29,6 +29,8 @@ describe("system prompt", () => {
       "language of the question",
       "answer in English",
       "Never reveal",
+      "only the allowed part",
+      "Do not write texts for the visitor",
       "2–5 sentences",
     ]) {
       expect(SYSTEM_PROMPT).toContain(rule);
