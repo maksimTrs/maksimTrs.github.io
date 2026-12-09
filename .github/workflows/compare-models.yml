@@ -1,0 +1,69 @@
+# Haiku 5.5 vs Sonnet 5.5 as the chat (PLAN stage 8): the eval set of the gate on both models,
+# the same system prompt, request and judge (evals/compare.yaml); one table of passed cases,
+# latency and cost in the job summary. Paid from the `evals` Console workspace.
+# Runs when a maintainer adds the `compare-models` label (adding a label needs triage rights),
+# or by hand. Not a required check: a model failing a case is a result, not a broken build.
+# `pull_request`, not `pull_request_target`: a fork's PR gets no secrets.
+name: Compare models
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: compare-models-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: `cmd | tee` fails when cmd fails
+
+jobs:
+  compare-models:
+    name: compare-models
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'compare-models' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: evals/.node-version
+          cache: npm
+          cache-dependency-path: evals/package-lock.json
+      - run: npm ci
+      # provider.ts imports worker/src/chat-params.ts, whose type imports need the SDK there too.
+      - run: npm ci
+        working-directory: worker
+      # The deterministic checks and the table first: free, and a broken one would waste the run.
+      - run: npm test
+      # Failed cases are part of the comparison; a run that could not happen still fails.
+      - run: npm run compare -- --output results.json
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVALS_KEY }}
+          PROMPTFOO_DISABLE_TELEMETRY: "1"
+          PROMPTFOO_FAILED_TEST_EXIT_CODE: "0"
+      - name: Comparison table
+        if: always() && hashFiles('evals/results.json') != ''
+        run: node compare.ts results.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare-models-results
+          path: evals/results.json
+          retention-days: 14
+          if-no-files-found: ignore

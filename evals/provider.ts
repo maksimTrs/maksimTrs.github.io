@@ -3,14 +3,17 @@
 // `evals` workspace key. Tests the model's behaviour; the Worker around it has its own tests.
 // With OTEL_EXPORTER_OTLP_ENDPOINT set (a Collector: CI, or local compose), each call also goes
 // out as the Worker's numbers-only span; the Collector stamps the environment (`ci` / `local`).
+// The model is the `chat` one of config/models.yaml unless the provider's `config.model` names
+// another (compare.yaml: Haiku vs Sonnet, PLAN stage 8).
 
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
-import type { ApiProvider, ProviderResponse } from "promptfoo";
-import { costOf, type Usage } from "../worker/src/budget";
+import type { ApiProvider, ProviderOptions, ProviderResponse } from "promptfoo";
+import type { Usage } from "../worker/src/budget";
 import { buildSystemPrompt, chatParams, modelFor } from "../worker/src/chat-params";
 import type { ChatEvent } from "../worker/src/events";
 import { chatSpan } from "../worker/src/trace";
+import { costFor, requestFor } from "./models";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -24,6 +27,7 @@ const OTLP = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 /** The call as the Worker's span. A trace that does not arrive is logged; the eval never waits
  * on it to pass. */
 async function exportSpan(
+  model: string,
   startMs: number,
   outcome: ChatEvent["outcome"],
   stopReason: string | null,
@@ -33,11 +37,11 @@ async function exportSpan(
   const endMs = Date.now();
   const event: ChatEvent = {
     event: "chat",
-    model: MODEL,
+    model,
     outcome,
     stopReason,
     usage,
-    costNusd: usage ? costOf(usage) : 0,
+    costNusd: usage ? costFor(model, usage) : 0,
     latencyMs: endMs - startMs,
   };
   try {
@@ -58,26 +62,35 @@ export default class ChatProvider implements ApiProvider {
   // Retries are fine here, unlike in the Worker: no visitor budget is reserved per call.
   private readonly client = new Anthropic({ maxRetries: 2, timeout: 60_000 });
 
-  id = () => `chat:${MODEL}`;
+  private readonly model: string;
+
+  constructor(options: ProviderOptions = {}) {
+    this.model = (options.config?.model as string | undefined) ?? MODEL;
+  }
+
+  id = () => `chat:${this.model}`;
 
   async callApi(question: string): Promise<ProviderResponse> {
     const startMs = Date.now();
     try {
       const answer = await this.client.messages.create(
-        chatParams(MODEL, SYSTEM, [], question),
+        requestFor(chatParams(this.model, SYSTEM, [], question)),
       );
+      // The model's time alone: the trace export below is not part of the answer.
+      const latencyMs = Date.now() - startMs;
       const usage: Usage = {
         input: answer.usage.input_tokens,
         cacheWrite: answer.usage.cache_creation_input_tokens ?? 0,
         cacheRead: answer.usage.cache_read_input_tokens ?? 0,
         output: answer.usage.output_tokens,
       };
-      await exportSpan(startMs, "ok", answer.stop_reason, usage);
+      await exportSpan(this.model, startMs, "ok", answer.stop_reason, usage);
       return {
         output: answer.content
           .map((block) => (block.type === "text" ? block.text : ""))
           .join(""),
-        cost: costOf(usage) / 1e9,
+        cost: costFor(this.model, usage) / 1e9,
+        latencyMs,
         tokenUsage: {
           prompt: usage.input + usage.cacheWrite + usage.cacheRead,
           completion: usage.output,
@@ -85,7 +98,7 @@ export default class ChatProvider implements ApiProvider {
         },
       };
     } catch (error) {
-      await exportSpan(startMs, "upstream_error", null, null);
+      await exportSpan(this.model, startMs, "upstream_error", null, null);
       return { error: String(error) };
     }
   }
