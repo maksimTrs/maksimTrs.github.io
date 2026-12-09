@@ -20,6 +20,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const MODEL = modelFor(read("../config/models.yaml"), "chat");
 const SYSTEM = buildSystemPrompt(
   read("../content/resume.md"),
+  read("../content/chat-notes.md"),
   JSON.parse(read("../content/pipeline.json")),
 );
 const OTLP = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;

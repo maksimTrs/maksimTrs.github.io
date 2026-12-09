@@ -11,9 +11,9 @@ lead: >-
   a Claude Code framework that writes test scenarios, checks UI and keeps tests up to date.
 metrics:
   - value: "~70%"
-    label: less time to generate test scenarios — with my Claude Code framework for the JetBrains QA team
+    label: less time to generate test scenarios — a Claude Code framework built for the JetBrains QA team
   - value: "+10–40%"
-    label: unit test coverage — from the AI agents I built for JetBrains developers
+    label: unit test coverage — AI agents built for JetBrains developers
   - value: "10+"
     label: years in QA
 ---

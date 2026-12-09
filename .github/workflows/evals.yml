@@ -49,7 +49,7 @@ jobs:
             exit 0
           fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' >files.txt
-          pattern='^(content/(resume\.md|pipeline\.json)|config/models\.yaml|worker/src/(prompt|models|chat-params|budget)\.ts|evals/|\.github/workflows/evals\.yml$)'
+          pattern='^(content/(resume\.md|chat-notes\.md|pipeline\.json)|config/models\.yaml|worker/src/(prompt|models|chat-params|budget|rules)\.ts|evals/|\.github/workflows/evals\.yml$)'
           # Harness evals (evals/harness/) test Claude Code, not the chat: their own workflow.
           if grep -v '^evals/harness/' files.txt | grep -E "$pattern"; then
             echo "chat=true" >>"$GITHUB_OUTPUT"

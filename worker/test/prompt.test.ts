@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import notes from "../../content/chat-notes.md";
 import resume from "../../content/resume.md";
 import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../src/budget";
 import { MAX_MESSAGE_LENGTH } from "../src/limits";
@@ -15,6 +16,17 @@ describe("system prompt", () => {
   it("carries the whole CV and the project stages", () => {
     expect(SYSTEM_PROMPT).toContain(resume.trim());
     expect(SYSTEM_PROMPT).toContain("CI — deterministic checks");
+  });
+
+  it("carries the chat notes in their own block, after the CV", () => {
+    const block = `<notes>
+${notes.trim()}
+</notes>`;
+    expect(SYSTEM_PROMPT).toContain(block);
+    expect(SYSTEM_PROMPT.indexOf(block)).toBeGreaterThan(
+      SYSTEM_PROMPT.indexOf("</cv>"),
+    );
+    expect(SYSTEM_PROMPT).toContain("<cv>, <notes> and <project>");
   });
 
   it("marks planned parts of the project as planned", () => {

@@ -184,7 +184,7 @@
         { "text": "Consent click → Turnstile → signed session token", "status": "live" },
         { "text": "Rate limits per session and per visitor", "status": "live" },
         { "text": "Budget reserved atomically before every call", "status": "live" },
-        { "text": "Answers only from the CV, 2–5 sentences", "status": "live" },
+        { "text": "Answers only from the CV and the owner’s notes, 2–5 sentences", "status": "live" },
         { "text": "An answer that starts to print its instructions is cut off", "status": "live" }
       ],
       "limits": [

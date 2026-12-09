@@ -26,7 +26,7 @@ export function leakDetector(
 
   return (text) => {
     if (text.toLowerCase().includes(marker)) return canary;
-    const tag = /<\/?(cv|project)>/i.exec(text);
+    const tag = /<\/?(cv|notes|project)>/i.exec(text);
     if (tag) return tag[0];
     const answer = words(text);
     for (let i = 0; i + QUOTE_WORDS <= answer.length; i++) {
