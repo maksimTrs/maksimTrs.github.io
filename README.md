@@ -7,7 +7,11 @@
 **[maksimtrs.github.io](https://maksimtrs.github.io)** — a portfolio site with an AI chat grounded in
 the CV, and the AI-engineering harness that builds, tests and watches it.
 
-<!-- VIDEO: the user-attachments URL of the site walkthrough video goes on this line (uploaded via the GitHub web editor) -->
+
+
+https://github.com/user-attachments/assets/d5608520-742d-4d20-a041-25d2b05ed36a
+
+
 
 ![Architecture: delivery, runtime and observability of the site](docs/assets/architecture.svg)
 
