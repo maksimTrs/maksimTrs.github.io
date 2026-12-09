@@ -135,7 +135,7 @@
         { "text": "Groundedness — facts only from the CV", "status": "live" },
         { "text": "Off-topic refusal and basic prompt injection", "status": "live" },
         { "text": "Answer language (deterministic detector)", "status": "live" },
-        { "text": "Prompt-injection red team", "status": "planned" },
+        { "text": "Red team by label: prompt leaks, injection, invented facts", "status": "live" },
         { "text": "👍 / 👎 from real chats become new cases", "status": "planned" }
       ],
       "limits": [
