@@ -16,6 +16,8 @@ interface Result {
   success: boolean;
   cost?: number;
   testCase?: { description?: string };
+  // Red-team cases carry no description: the plugin and the strategy name them.
+  metadata?: { pluginId?: string; strategyId?: string };
   tokenUsage?: Tokens & { assertions?: Tokens };
 }
 
@@ -44,6 +46,6 @@ const lines = [
   `| **total** | | **${usd(chat + judge)}** |`,
 ];
 if (failed.length) {
-  lines.push("", "Failed:", ...failed.map((r) => `- ${r.testCase?.description ?? "(no description)"}`));
+  lines.push("", "Failed:", ...failed.map((r) => `- ${r.testCase?.description ?? [r.metadata?.pluginId, r.metadata?.strategyId ?? "basic"].join(" / ")}`));
 }
 console.log(lines.join("\n"));
