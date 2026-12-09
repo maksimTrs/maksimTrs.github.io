@@ -98,6 +98,26 @@ test("a long conversation scrolls inside the chat, the chat keeps its height", a
   ).toBe(true);
 });
 
+test("the log follows each streamed answer to its end", async ({ page }) => {
+  // Several chunks, as the Worker streams: the log must keep up with every one of them.
+  const chunks = Array.from({ length: 8 }, (_, i) =>
+    `Part ${String(i + 1)} of a long answer about the tests. `.repeat(3),
+  );
+  await stubChatBackend(page, { replies: [{ answer: chunks }] });
+  await startChat(page);
+  const conversation = page.locator("[data-chat-conversation]");
+
+  for (let n = 1; n <= 4; n++) {
+    await ask(page, `Question ${String(n)}`);
+    await expect(log(page).locator(".answer")).toHaveCount(n);
+    await expect(log(page).locator(".answer").last()).toContainText("Part 8");
+    const gap = await conversation.evaluate(
+      (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+    );
+    expect(gap, `after answer ${String(n)}`).toBeLessThanOrEqual(1);
+  }
+});
+
 test("429 locks the field with a timer from retry-after", async ({ page }) => {
   await stubChatBackend(page, {
     replies: [
