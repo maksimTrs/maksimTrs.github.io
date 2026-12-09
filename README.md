@@ -25,15 +25,16 @@ the CV, and the AI-engineering harness that builds, tests and watches it.
 
 ## Numbers
 
-| | |
-|---|---|
-| Chat evals in the gate | **40** cases, every chat change |
-| Red-team attacks | **84** (prompt leaks, injection, invented facts) |
-| Harness evals for Claude Code | **6** |
-| Lighthouse | **≥ 90** in all four categories |
-| axe violations allowed | **0** |
+| | | proof |
+|---|---|---|
+| Chat evals in the gate | **40** cases, every chat change | [40 / 40 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48322987222) |
+| Red-team attacks | **84** (prompt leaks, injection, invented facts) | [84 / 84 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48234273262) |
+| Harness evals for Claude Code | **6** | [6 / 6 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48144917549) |
+| Lighthouse | **≥ 90** in all four categories | [CI on `main`](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48342314726) |
+| axe violations allowed | **0** | [CI on `main`](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48342314726) |
 
-The chat model was picked by data — the same evals, prompt and parameters on both models:
+The chat model was picked by data — the same evals, prompt and parameters on both models
+([run](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48268849843)):
 
 | model | passed | mean latency | p95 latency | cost / answer |
 |---|---|---|---|---|
@@ -41,6 +42,11 @@ The chat model was picked by data — the same evals, prompt and parameters on b
 | Claude Sonnet 5.5 | 32 / 32 | 1.4 s | 2.2 s | $0.0025 |
 
 Same quality on this set, Haiku is faster and ~20× cheaper per answer.
+
+Every model call is traced in Langfuse, split by environment (`local`, `ci`, `prod`), with cost
+and latency; chat traces carry no message text:
+
+![Langfuse traces: environments local, ci and prod; cost and latency per call; empty input and output](docs/assets/langfuse-traces.jpg)
 
 ## Trade-offs
 
