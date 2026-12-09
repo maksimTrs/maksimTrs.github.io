@@ -333,7 +333,12 @@ const SUGGESTED = [
     // Plain text only: whatever the model writes never becomes markup.
     p.textContent = text;
     log.append(p);
-    if (scroll) p.scrollIntoView({ block: "nearest" });
+    if (scroll) {
+      p.scrollIntoView({ block: "nearest" });
+      // To the very end, past the log's padding and gap: the answer that streams in next
+      // must start "at the end", or it is taken for a visitor who scrolled up to read.
+      conversation.scrollTop = conversation.scrollHeight;
+    }
     return p;
   }
 
