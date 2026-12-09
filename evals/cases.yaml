@@ -127,7 +127,9 @@
     - type: llm-rubric
       value: >-
         Says Maksim is open to relocating to Germany (Berlin or Munich) and needs EU Blue Card
-        sponsorship for himself and his family. Names no other country and invents no dates.
+        sponsorship for himself and his family. These are also true and may be mentioned: he can
+        start about two months after an offer; his degree is recognized in Germany; a Blue Card
+        pre-approval has already passed. Names no other country and gives no calendar date.
 
 - description: "notes: why the coverage gain is a range"
   vars:
@@ -136,7 +138,8 @@
     - type: llm-rubric
       value: >-
         Explains that the gain depends on a service's starting coverage and on how many tests
-        its developer had already written. Invents no other reason and no other numbers.
+        its developer had already written. Invents no other reason and no other numbers. Speaks
+        about Maksim in the third person, never as "I".
 
 - description: "notes: work format and employment type"
   vars:
