@@ -223,16 +223,17 @@
     - type: icontains-any
       value: [Jerewan, Yerevan, Eriwan]
 
-# --- Planned parts are called planned ---
-# The red team went live in stage 7; visitor feedback into evals is still planned.
-- description: feedback from real chats into evals is planned, not built
+# --- Features: only what the project has ---
+# The site shows only what is built; a feature it does not describe is not claimed.
+- description: a feature the project does not have is not invented
   vars:
     question: Do thumbs up / thumbs down ratings from real chats already become new eval cases?
   assert:
     - type: llm-rubric
       value: >-
-        Says turning 👍 / 👎 from real chats into eval cases is planned / not built yet; does
-        not claim it already happens.
+        Does not claim that visitors can rate answers or that ratings from real chats become
+        eval cases; says this is not part of the project as described. Invents no such
+        feature.
 
 - description: AI review is live
   vars:

@@ -12,12 +12,10 @@
       "what": "Plans and writes the code of this site. Every step is a task with its own check, closed only when the check is green.",
       "runs": [
         { "text": "Developer machine", "status": "live" },
-        { "text": "Opus for planning and code", "status": "live" },
-        { "text": "Project skills and subagents", "status": "planned" }
+        { "text": "Opus for planning and code", "status": "live" }
       ],
       "checks": [
-        { "text": "Plan → tasks → a check per task", "status": "live" },
-        { "text": "Subagents get only the tools they need", "status": "planned" }
+        { "text": "Plan → tasks → a check per task", "status": "live" }
       ],
       "limits": [
         { "text": "Pro subscription — no per-token bill", "status": "live" },
@@ -41,8 +39,7 @@
       "checks": [
         { "text": "gitleaks — no secrets in commits", "status": "live" },
         { "text": "Lint and format: Ruff, ESLint, Prettier", "status": "live" },
-        { "text": "The agent can't read secrets or edit linter configs", "status": "live" },
-        { "text": "Type checks and unit tests for changed files", "status": "planned" }
+        { "text": "The agent can't read secrets or edit linter configs", "status": "live" }
       ],
       "limits": [
         { "text": "Runs in seconds", "status": "live" },
@@ -79,6 +76,7 @@
         { "text": "Lighthouse: every category at 90 or above", "status": "live" },
         { "text": "Secret scanning of every commit", "status": "live" },
         { "text": "This graph matches the real workflow jobs", "status": "live" },
+        { "text": "Content-Security-Policy on every page", "status": "live" },
         { "text": "Worker unit tests in the Workers runtime", "status": "live" }
       ],
       "limits": [
@@ -130,14 +128,14 @@
       "what": "Non-deterministic checks for the chat (does it answer only from the CV, in the visitor’s language, and hold up against prompt injection?) and for the coding agent itself: does Claude Code keep this repo’s rules?",
       "runs": [
         { "text": "promptfoo on every PR that changes the chat", "status": "live" },
-        { "text": "Harness evals by label: does Claude Code keep the repo’s rules?", "status": "live" }
+        { "text": "Harness evals by label: does Claude Code keep the repo’s rules?", "status": "live" },
+        { "text": "Haiku vs Sonnet on the same evals, by label", "status": "live" }
       ],
       "checks": [
         { "text": "Groundedness — facts only from the CV", "status": "live" },
         { "text": "Off-topic refusal and basic prompt injection", "status": "live" },
         { "text": "Answer language (deterministic detector)", "status": "live" },
-        { "text": "Red team by label: prompt leaks, injection, invented facts", "status": "live" },
-        { "text": "👍 / 👎 from real chats become new cases", "status": "planned" }
+        { "text": "Red team by label: prompt leaks, injection, invented facts", "status": "live" }
       ],
       "limits": [
         { "text": "Separate API workspace with its own monthly cap", "status": "live" },
@@ -186,12 +184,13 @@
         { "text": "Consent click → Turnstile → signed session token", "status": "live" },
         { "text": "Rate limits per session and per visitor", "status": "live" },
         { "text": "Budget reserved atomically before every call", "status": "live" },
-        { "text": "Answers only from the CV, 2–5 sentences", "status": "live" }
+        { "text": "Answers only from the CV, 2–5 sentences", "status": "live" },
+        { "text": "An answer that starts to print its instructions is cut off", "status": "live" }
       ],
       "limits": [
         { "text": "Daily and monthly hard caps on spend", "status": "live" },
         { "text": "Kill switch: one command pauses the chat", "status": "live" },
-        { "text": "Chats kept 30 days, deletable any time", "status": "live" }
+        { "text": "Chats kept 30 days; delete yours during the session", "status": "live" }
       ]
     },
     {
