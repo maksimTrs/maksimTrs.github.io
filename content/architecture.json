@@ -45,9 +45,8 @@
         },
         { "text": "Deploy to Pages", "status": "live" },
         { "text": "AI review — Claude Code on Pro", "status": "live" },
-        { "text": "Evals — promptfoo gate on chat changes", "status": "live" },
+        { "text": "Evals — gate on chat changes, red team", "status": "live" },
         { "text": "Harness evals — Claude Code keeps the rules", "status": "live" },
-        { "text": "Red team — attacks on the chat, by label", "status": "live" },
         { "text": "Deploy the Worker", "status": "live" }
       ]
     },
