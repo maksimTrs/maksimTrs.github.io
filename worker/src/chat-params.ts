@@ -44,10 +44,11 @@ const items = (label: string, list: Item[]) =>
         .join("; ")}.`
     : "";
 
-/** Rules, then the CV and each stage of the pipeline graph as a few plain lines;
- *  `planned` stays marked. Identical for every request, so it is cached. */
+/** Rules, then the CV, the owner's notes for the chat and each stage of the pipeline graph as
+ *  a few plain lines; `planned` stays marked. Identical for every request, so it is cached. */
 export function buildSystemPrompt(
   resume: string,
+  notes: string,
   pipeline: PipelineContent,
 ): string {
   const project = pipeline.nodes
@@ -69,6 +70,10 @@ export function buildSystemPrompt(
 <cv>
 ${resume.trim()}
 </cv>
+
+<notes>
+${notes.trim()}
+</notes>
 
 <project>
 How this site is built: an AI agent writes the code, and every change passes the stages below before it reaches the site.

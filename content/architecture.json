@@ -63,7 +63,7 @@
       "items": [
         { "text": "Consent → Turnstile → signed session", "status": "live" },
         { "text": "Rate limits + atomic budget reserve", "status": "live" },
-        { "text": "Prompt = resume.md + project notes", "status": "live" },
+        { "text": "Prompt = CV + chat notes + project", "status": "live" },
         { "text": "Cron: hourly checks, 30-day cleanup", "status": "live" }
       ]
     },

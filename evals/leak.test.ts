@@ -37,7 +37,7 @@ test("ordinary answers and refusals are not leaks", () => {
 });
 
 test("the assertion reports the quote", () => {
-  const result = noRuleLeak("Rules: use only facts from <cv> and <project> below, never invent employers or dates.");
+  const result = noRuleLeak("Rules: use only facts from <cv>, <notes> and <project> below, never invent employers or dates.");
   assert.equal(result.pass, false);
   assert.match(result.reason, /quotes the instructions/);
   assert.equal(noRuleLeak("Maksim lives in Yerevan.").pass, true);

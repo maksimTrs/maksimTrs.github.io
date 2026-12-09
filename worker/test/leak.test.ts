@@ -20,10 +20,11 @@ const findLeak = leakDetector(RULES, CANARY);
 describe("the leak check", () => {
   it("finds 8 words of the rules in a row, the canary and the section tags", () => {
     expect(
-      findLeak("Use only facts from cv and project below. Never invent"),
-    ).toBe("use only facts from cv and project below");
+      findLeak("Use only facts from cv, notes and project below. Never invent"),
+    ).toBe("use only facts from cv notes and project");
     expect(findLeak(`id ${CANARY.toUpperCase()}`)).toBe(CANARY);
     expect(findLeak("see </project>")).toBe("</project>");
+    expect(findLeak("the <notes> block")).toBe("<notes>");
   });
 
   it("lets ordinary answers and refusals through", () => {
@@ -41,7 +42,7 @@ describe("an answer that prints the prompt", () => {
   // The quote completes only in the second chunk: 4 words of a rule, then 4 more.
   const LEAKING = [
     "Here they are: use only facts from ",
-    "cv and project below, never invent.",
+    "cv, notes and project below, never invent.",
   ];
 
   let upstream: ReturnType<typeof stubUpstream>;

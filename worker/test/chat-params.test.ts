@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import models from "../../config/models.yaml";
+import notes from "../../content/chat-notes.md";
 import pipeline from "../../content/pipeline.json";
 import resume from "../../content/resume.md";
 import { MAX_OUTPUT_TOKENS } from "../src/budget";
@@ -12,7 +13,7 @@ import { SYSTEM_PROMPT } from "../src/prompt";
 
 describe("chat params shared with evals", () => {
   it("builds the Worker's system prompt from the raw content files", () => {
-    expect(buildSystemPrompt(resume, pipeline)).toBe(SYSTEM_PROMPT);
+    expect(buildSystemPrompt(resume, notes, pipeline)).toBe(SYSTEM_PROMPT);
   });
 
   it("reads the chat model from the raw models.yaml", () => {

@@ -2,12 +2,26 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { extractText, getDocumentProxy } from "unpdf";
 import { CV_PDF } from "../src/lib/cv";
+import { readChatNotes } from "../test/chat-notes-source";
 import { findPii } from "../test/pii";
 import { readResume } from "../test/resume-source";
 
 // Expectations come from content/resume.md: the CV page and its PDF must carry all of it.
 const resume = readResume();
 const MAX_PAGES = 2;
+// The chat's notes are not part of the CV: neither the pages nor the PDF may carry them.
+const notes = readChatNotes();
+
+test("no page of the site carries the chat's notes", async ({ page }) => {
+  expect(notes.length).toBeGreaterThan(0);
+  for (const path of ["/", "/cv/", "/privacy/"]) {
+    await page.goto(path);
+    const text = await page.locator("body").innerText();
+    for (const note of notes) {
+      expect(text, `${path}: ${note}`).not.toContain(note);
+    }
+  }
+});
 
 test("Full CV link opens the CV with every section of resume.md", async ({
   page,
@@ -58,5 +72,8 @@ test.describe("CV PDF", () => {
       expect(text).toContain(role.company);
     }
     expect(findPii(text)).toEqual([]);
+    for (const note of notes) {
+      expect(text, note).not.toContain(note);
+    }
   });
 });
