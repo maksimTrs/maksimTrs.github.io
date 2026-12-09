@@ -462,6 +462,7 @@ const SUGGESTED = [
         const body = (await res.json().catch(() => ({}))) as {
           error?: unknown;
           until?: unknown;
+          scope?: unknown;
         };
         failed = refusalFor(res.status, body, res.headers.get("retry-after"));
       }

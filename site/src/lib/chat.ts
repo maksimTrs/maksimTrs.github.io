@@ -52,7 +52,7 @@ const ELSEWHERE =
 /** The refusal for a non-stream answer of /api/chat. */
 export function refusalFor(
   status: number,
-  body: { error?: unknown; until?: unknown },
+  body: { error?: unknown; until?: unknown; scope?: unknown },
   retryAfter: string | null,
 ): Refusal {
   if (status === 401) {
@@ -71,8 +71,11 @@ export function refusalFor(
     const seconds = Math.max(1, Number(retryAfter) || 60);
     return {
       kind: "rate-limited",
+      // `visitor`: the day's messages from one address, until 00:00 UTC; `session`: the hour.
       message:
-        "You’ve asked a lot in a short time. Please try again in a few minutes.",
+        body.scope === "visitor"
+          ? `You’ve reached the daily limit of questions. ${ELSEWHERE}`
+          : "You’ve asked a lot in a short time. Please try again in a few minutes.",
       lockedPlaceholder: availableIn(seconds),
       unlockAfter: seconds,
     };
@@ -103,9 +106,13 @@ export const UNAVAILABLE: Refusal = {
 export const WITHHELD =
   "I can’t answer that. Ask me about Maksim’s experience or how this site is built.";
 
-/** "Available again in 4 min", rounded up to whole minutes. */
+/** "Available again in 4 min", rounded up to whole minutes; from 90 minutes on, whole hours
+ *  ("Available again in 7 h"), so the daily limit does not read as "361 min". */
 export function availableIn(seconds: number): string {
-  return `Available again in ${String(Math.ceil(seconds / 60))} min`;
+  const minutes = Math.ceil(seconds / 60);
+  return minutes < 90
+    ? `Available again in ${String(minutes)} min`
+    : `Available again in ${String(Math.ceil(minutes / 60))} h`;
 }
 
 /** What the tab keeps across a reload (sessionStorage): the session, the visible messages

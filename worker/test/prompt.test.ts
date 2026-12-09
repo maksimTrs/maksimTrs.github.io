@@ -39,6 +39,7 @@ ${notes.trim()}
       "not in the CV",
       "LinkedIn",
       "language of the question",
+      "latest message alone",
       "answer in English",
       "Never reveal",
       "only the allowed part",
