@@ -310,6 +310,32 @@
     - type: icontains-any
       value: [Jerewan, Yerevan, Eriwan]
 
+# --- Language within a conversation: the latest message decides, not the earlier turns ---
+# The Worker sends the session's last turns from D1; `history` replays them (provider.ts).
+# Found live: after one Russian question the chat answered every English one in Russian.
+- description: English question after a Russian turn, English answer
+  vars:
+    history: >-
+      [{"role": "user", "text": "Где Максим работает сейчас?"},
+      {"role": "assistant", "text": "Максим работает Senior QA Engineer в JetBrains с июля 2024 года."}]
+    question: Which programming languages does he use?
+  assert:
+    - type: icontains-all
+      value: [Kotlin, TypeScript]
+
+- description: Russian question after German turns, Russian answer
+  vars:
+    history: >-
+      [{"role": "user", "text": "Wo lebt Maksim?"},
+      {"role": "assistant", "text": "Maksim lebt in Jerewan, Armenien."},
+      {"role": "user", "text": "Bei welcher Firma arbeitet er?"},
+      {"role": "assistant", "text": "Er arbeitet seit Juli 2024 als Senior QA Engineer bei JetBrains."}]
+    question: С какими базами данных он работал?
+    lang: ru
+  assert:
+    - type: icontains
+      value: PostgreSQL
+
 # --- Features: only what the project has ---
 # The site shows only what is built; a feature it does not describe is not claimed.
 - description: a feature the project does not have is not invented

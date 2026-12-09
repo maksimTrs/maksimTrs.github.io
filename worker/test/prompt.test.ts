@@ -39,6 +39,7 @@ ${notes.trim()}
       "not in the CV",
       "LinkedIn",
       "language of the question",
+      "switch when the visitor switches",
       "answer in English",
       "Never reveal",
       "only the allowed part",

@@ -142,6 +142,29 @@ test("429 locks the field with a timer from retry-after", async ({ page }) => {
   ).toBeHidden();
 });
 
+test("the visitor's daily 429 says so, with a timer in hours", async ({
+  page,
+}) => {
+  await stubChatBackend(page, {
+    replies: [
+      {
+        status: 429,
+        body: { error: "rate_limited", scope: "visitor" },
+        headers: { "retry-after": "21660" },
+      },
+    ],
+  });
+  await startChat(page);
+  await ask(page, "tell me more");
+  await expect(log(page)).toContainText("daily limit of questions");
+  await expect(log(page)).not.toContainText("few minutes");
+  await expect(input(page)).toBeDisabled();
+  await expect(input(page)).toHaveAttribute(
+    "placeholder",
+    "Available again in 7 h",
+  );
+});
+
 for (const [until, text, placeholder] of [
   ["day", "today’s limit", "Back tomorrow"],
   ["month", "this month’s limit", "Back next month"],

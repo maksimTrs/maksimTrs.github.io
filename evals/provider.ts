@@ -8,11 +8,17 @@
 
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
-import type { ApiProvider, ProviderOptions, ProviderResponse } from "promptfoo";
+import type {
+  ApiProvider,
+  CallApiContextParams,
+  ProviderOptions,
+  ProviderResponse,
+} from "promptfoo";
 import type { Usage } from "../worker/src/budget";
 import { buildSystemPrompt, chatParams, modelFor } from "../worker/src/chat-params";
 import type { ChatEvent } from "../worker/src/events";
 import { chatSpan } from "../worker/src/trace";
+import { historyFrom } from "./history";
 import { costFor, requestFor } from "./models";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -71,11 +77,12 @@ export default class ChatProvider implements ApiProvider {
 
   id = () => `chat:${this.model}`;
 
-  async callApi(question: string): Promise<ProviderResponse> {
+  async callApi(question: string, context?: CallApiContextParams): Promise<ProviderResponse> {
+    const history = historyFrom(context?.vars.history);
     const startMs = Date.now();
     try {
       const answer = await this.client.messages.create(
-        requestFor(chatParams(this.model, SYSTEM, [], question)),
+        requestFor(chatParams(this.model, SYSTEM, history, question)),
       );
       // The model's time alone: the trace export below is not part of the answer.
       const latencyMs = Date.now() - startMs;

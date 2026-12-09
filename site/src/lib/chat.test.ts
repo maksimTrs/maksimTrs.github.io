@@ -48,6 +48,29 @@ describe("refusalFor", () => {
     });
   });
 
+  it("says the visitor's daily limit is reached, not 'a few minutes'", () => {
+    // 361 minutes: the visitor's day window ends at 00:00 UTC.
+    const refusal = refusalFor(
+      429,
+      { error: "rate_limited", scope: "visitor" },
+      "21660",
+    );
+    expect(refusal).toMatchObject({
+      kind: "rate-limited",
+      lockedPlaceholder: "Available again in 7 h",
+      unlockAfter: 21660,
+    });
+    expect(refusal.message).toMatch(/daily limit/);
+    expect(refusal.message).not.toMatch(/few minutes/);
+  });
+
+  it("keeps the short wording for the session's hourly limit", () => {
+    expect(
+      refusalFor(429, { error: "rate_limited", scope: "session" }, "181")
+        .message,
+    ).toMatch(/few minutes/);
+  });
+
   it("tells a daily pause from a monthly one", () => {
     expect(
       refusalFor(503, { error: "paused", until: "day" }, null),
@@ -79,6 +102,12 @@ describe("refusalFor", () => {
 
 it("availableIn never shows 0 minutes", () => {
   expect(availableIn(5)).toBe("Available again in 1 min");
+});
+
+it("availableIn counts long waits in whole hours, rounded up", () => {
+  expect(availableIn(89 * 60)).toBe("Available again in 89 min");
+  expect(availableIn(90 * 60)).toBe("Available again in 2 h");
+  expect(availableIn(361 * 60)).toBe("Available again in 7 h");
 });
 
 describe("readSaved / writeSaved", () => {
