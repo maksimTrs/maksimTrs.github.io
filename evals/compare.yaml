@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Haiku 5.5 vs Sonnet 5.5 as the chat (PLAN stage 8): the eval set of the gate, the same system
+# prompt and request (provider.ts), the same Sonnet judge. Run: npm run compare, then
+# node compare.ts results.json for the table (ANTHROPIC_API_KEY = the `evals` workspace key).
+description: Ask about Maksim — Haiku 5.5 vs Sonnet 5.5
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: file://provider.ts
+    label: Haiku 5.5
+    config:
+      model: claude-haiku-5-5
+  - id: file://provider.ts
+    label: Sonnet 5.5
+    config:
+      model: claude-sonnet-5-5
+
+defaultTest: file://default-test.yaml
+
+tests: file://cases.yaml

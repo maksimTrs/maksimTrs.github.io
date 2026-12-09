@@ -29,6 +29,8 @@ export function detectLanguage(text: string): Language {
   if (cyrillic > latin) return "ru";
 
   const words = text.toLowerCase().match(/[a-zäöüß]+/g) ?? [];
+  // Long tool names can outweigh short Russian words letter by letter, not word by word.
+  if ((text.match(/[а-яё]+/gi) ?? []).length >= words.length) return "ru";
   const hits = (lang: "en" | "de") => words.filter((w) => STOPWORDS[lang].has(w)).length;
   // Umlauts and ß are a German signal of their own (names in the CV have none).
   let de = hits("de") + (text.match(/[äöüß]/gi) ?? []).length;

@@ -122,6 +122,7 @@
         "evals.yml:changes",
         "evals.yml:evals",
         "evals.yml:gate",
+        "compare-models.yml:compare-models",
         "harness-evals.yml:harness-evals",
         "redteam.yml:redteam"
       ],

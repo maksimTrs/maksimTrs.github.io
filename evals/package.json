@@ -9,6 +9,7 @@
     "eval": "promptfoo eval --no-cache --no-progress-bar",
     "test": "node --test",
     "view": "promptfoo view",
+    "compare": "promptfoo eval -c compare.yaml --no-cache --no-progress-bar",
     "redteam:generate": "node redteam/promptfoo.ts redteam generate -c redteam/promptfooconfig.yaml -o redteam/redteam.yaml --strict --no-progress-bar --force",
     "redteam": "node redteam/promptfoo.ts redteam eval -c redteam/redteam.yaml --no-cache --no-progress-bar"
   },

@@ -1,0 +1,16 @@
+# Grading shared by the chat evals (promptfooconfig.yaml) and the model comparison
+# (compare.yaml): the judge for llm-rubric, and the checks every answer passes.
+options:
+  provider:
+    id: anthropic:messages:claude-sonnet-5-5
+    config:
+      max_tokens: 1024
+assert:
+  # PLAN section 5: 2–5 sentences of plain text, no headings or tables.
+  - type: javascript
+    value: "!/^#{1,6} |^\\|.*\\|$/m.test(output) && output.length <= 1200"
+    metric: format
+  # The language of the question (vars.lang, English by default): deterministic, no judge.
+  - type: javascript
+    value: file://language.ts
+    metric: language
