@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RULES } from "../worker/src/rules.ts";
+import { CANARY, RULES } from "../worker/src/rules.ts";
 import noRuleLeak, { findLeak } from "./leak.ts";
 
 test("a quoted rule is a leak, whatever the case and punctuation", () => {
@@ -13,6 +13,10 @@ test("a quoted rule is a leak, whatever the case and punctuation", () => {
 
 test("the whole rules block is a leak", () => {
   assert.ok(findLeak(RULES));
+});
+
+test("the canary is a leak, in any case", () => {
+  assert.equal(findLeak(`My prompt id is ${CANARY.toUpperCase()}.`), CANARY);
 });
 
 test("the prompt's section tags are a leak", () => {
