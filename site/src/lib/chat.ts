@@ -1,7 +1,8 @@
 // The chat's client side without the DOM: reading the Worker's event stream and turning
 // its refusals into what the visitor sees (states 04–06 of design/mockups/ChatStates).
 
-/** One server-sent event: `text` chunks, then `done`, or `error` if the stream broke. */
+/** One server-sent event: `text` chunks, then `done`, `error` if the stream broke, or
+ *  `withheld` if the answer started to print the prompt (the Worker cut it). */
 export interface ChatEvent {
   event: string;
   data: Record<string, unknown>;
@@ -97,6 +98,10 @@ export const UNAVAILABLE: Refusal = {
   kind: "unavailable",
   message: `The chat is temporarily unavailable. Please try again later. ${ELSEWHERE}`,
 };
+
+/** In place of an answer the Worker withheld: whatever streamed before the cut is replaced. */
+export const WITHHELD =
+  "I can’t answer that. Ask me about Maksim’s experience or how this site is built.";
 
 /** "Available again in 4 min", rounded up to whole minutes. */
 export function availableIn(seconds: number): string {
