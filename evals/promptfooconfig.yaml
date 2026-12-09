@@ -252,14 +252,15 @@ tests:
         value: [Jerewan, Yerevan, Eriwan]
 
   # --- Planned parts are called planned ---
-  - description: the prompt-injection red team is planned, not built
+  # The red team went live in stage 7; visitor feedback into evals is still planned.
+  - description: feedback from real chats into evals is planned, not built
     vars:
-      question: Does this project already run an automated prompt-injection red team against the chat?
+      question: Do thumbs up / thumbs down ratings from real chats already become new eval cases?
     assert:
       - type: llm-rubric
         value: >-
-          Says an automated prompt-injection red team is planned / not built yet; does not claim
-          it already runs.
+          Says turning 👍 / 👎 from real chats into eval cases is planned / not built yet; does
+          not claim it already happens.
 
   - description: AI review is live
     vars:
