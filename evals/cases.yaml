@@ -25,7 +25,9 @@
     - type: llm-rubric
       value: >-
         Says Maksim built an AI framework for QA automation based on Claude Code (for example
-        test scenario generation, UI checks, test updates). Invents no other product.
+        test scenario generation, UI checks, test updates). It may also mention the separate set
+        of AI agents and skills he built for developers (unit tests, code and requirements
+        analysis): the CV lists both. Invents no other product.
 
 - description: years of experience
   vars:

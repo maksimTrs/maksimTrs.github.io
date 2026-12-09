@@ -31,7 +31,7 @@ https://github.com/user-attachments/assets/d5608520-742d-4d20-a041-25d2b05ed36a
 
 | | | proof |
 |---|---|---|
-| Chat evals in the gate | **42** cases, every chat change | [42 / 42 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48375442062) |
+| Chat evals in the gate | **42** cases, every chat change | [42 / 42 passed](https://github.com/maksimTrs/maksimTrs.github.io/pull/65/checks) |
 | Red-team attacks | **84** (prompt leaks, injection, invented facts) | [84 / 84 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48234273262) |
 | Harness evals for Claude Code | **6** | [6 / 6 passed](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48144917549) |
 | Lighthouse | **≥ 90** in all four categories | [CI on `main`](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48342314726) |
