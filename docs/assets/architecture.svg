@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 556" width="1000" height="556" role="img" aria-labelledby="arch-title arch-desc">
+<title id="arch-title">ai-factory: how the system fits together</title>
+<desc id="arch-desc">Architecture of the ai-factory portfolio site. Delivery: Claude Code with hooks opens a pull request, GitHub Actions CI runs checks, then an AI review and an LLM-judged evals gate, then the site deploys to GitHub Pages and the chat Worker to Cloudflare. Runtime: a visitor passes Turnstile, the Cloudflare Worker enforces limits and budget in D1 and calls Claude Haiku 5.5 through AI Gateway. Observability: traces from local and CI runs go through an OpenTelemetry Collector to Langfuse, the Worker sends traces without message text directly to Langfuse and alerts to Telegram, and production feedback flows back into the evals.</desc>
+<defs>
+<marker id="ah-d" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#1F4FD8"/></marker>
+<marker id="ah-r" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#0E8A64"/></marker>
+<marker id="ah-o" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#D9480F"/></marker>
+<style>@media (prefers-reduced-motion: reduce){.mv{display:none}}</style>
+</defs>
+<rect width="1000" height="556" rx="12" fill="#FFFFFF"/>
+<rect x="16" y="16" width="736" height="216" rx="10" fill="rgba(31,79,216,0.04)" stroke="#1F4FD8" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="5,4"/>
+<text x="32" y="38" fill="#1F4FD8" font-size="13" font-weight="700" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" letter-spacing="0.14em">DELIVERY</text>
+<rect x="16" y="252" width="736" height="236" rx="10" fill="rgba(14,138,100,0.045)" stroke="#0E8A64" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="5,4"/>
+<text x="32" y="274" fill="#0E8A64" font-size="13" font-weight="700" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" letter-spacing="0.14em">RUNTIME</text>
+<rect x="776" y="16" width="208" height="472" rx="10" fill="rgba(217,72,15,0.045)" stroke="#D9480F" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="5,4"/>
+<text x="792" y="38" fill="#D9480F" font-size="13" font-weight="700" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" letter-spacing="0.14em">OBSERVABILITY</text>
+<path d="M184,138 H216" fill="none" stroke="#1F4FD8" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-d)"/>
+<path d="M368,124 H376 Q384,124 384,116 V104 Q384,96 392,96 H400" fill="none" stroke="#1F4FD8" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-d)"/>
+<path d="M368,152 H376 Q384,152 384,160 V172 Q384,180 392,180 H400" fill="none" stroke="#1F4FD8" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-d)"/>
+<path d="M552,96 H560 Q568,96 568,104 V116 Q568,124 576,124 H584" fill="none" stroke="#1F4FD8" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-d)"/>
+<path d="M552,180 H560 Q568,180 568,172 V160 Q568,152 576,152 H584" fill="none" stroke="#1F4FD8" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-d)"/>
+<rect x="185" y="114" width="30" height="16" rx="3" fill="#FFFFFF"/>
+<text x="200" y="126" fill="#1F4FD8" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">PR</text>
+<path d="M160,104 V60 Q160,52 168,52 H872 Q880,52 880,60 V104" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-o)"/>
+<rect x="562" y="28" width="173" height="16" rx="3" fill="#FFFFFF"/>
+<text x="648" y="40" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">TRACES · LOCAL + CI</text>
+<path d="M184,326 H216" fill="none" stroke="#0E8A64" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-r)"/>
+<path d="M368,326 H400" fill="none" stroke="#0E8A64" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-r)"/>
+<path d="M552,326 H584" fill="none" stroke="#0E8A64" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-r)"/>
+<path d="M276,360 V392" fill="none" stroke="#0E8A64" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-r)"/>
+<path d="M360,360 V420 Q360,428 368,428 H752 Q760,428 760,420 V334 Q760,326 768,326 H792" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-o)"/>
+<rect x="461" y="404" width="198" height="16" rx="3" fill="#FFFFFF"/>
+<text x="560" y="416" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">OTLP · NO MESSAGE TEXT</text>
+<path d="M348,360 V452 Q348,460 356,460 H792" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="6,5" marker-end="url(#ah-o)"/>
+<rect x="528" y="469" width="64" height="16" rx="3" fill="#FFFFFF"/>
+<text x="560" y="481" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">ALERTS</text>
+<path d="M880,172 V292" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-o)"/>
+<rect x="888" y="223" width="47" height="16" rx="3" fill="#FFFFFF"/>
+<text x="895" y="235" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" letter-spacing="0.04em">OTLP</text>
+<path d="M816,292 V204 Q816,196 808,196 H552" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="6,5" marker-end="url(#ah-o)"/>
+<rect x="594" y="205" width="148" height="16" rx="3" fill="#FFFFFF"/>
+<text x="668" y="217" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">FEEDBACK → CASES</text>
+<g aria-hidden="true">
+<path class="mv" d="M184,138 H216" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M368,124 H376 Q384,124 384,116 V104 Q384,96 392,96 H400" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M368,152 H376 Q384,152 384,160 V172 Q384,180 392,180 H400" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M552,96 H560 Q568,96 568,104 V116 Q568,124 576,124 H584" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M552,180 H560 Q568,180 568,172 V160 Q568,152 576,152 H584" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M184,326 H216" fill="none" stroke="#0E8A64" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M368,326 H400" fill="none" stroke="#0E8A64" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M552,326 H584" fill="none" stroke="#0E8A64" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M276,360 V392" fill="none" stroke="#0E8A64" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+<path class="mv" d="M160,104 V60 Q160,52 168,52 H872 Q880,52 880,60 V104" fill="none" stroke="#D9480F" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.6s" repeatCount="indefinite"/></path>
+<path class="mv" d="M360,360 V420 Q360,428 368,428 H752 Q760,428 760,420 V334 Q760,326 768,326 H792" fill="none" stroke="#D9480F" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.6s" repeatCount="indefinite"/></path>
+<path class="mv" d="M880,172 V292" fill="none" stroke="#D9480F" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.6s" repeatCount="indefinite"/></path>
+<circle class="mv" r="7" opacity="0" fill="#1F4FD8" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="4s" begin="0s" repeatCount="indefinite" path="M108,138 H376 Q384,138 384,130 V104 Q384,96 392,96 H560 Q568,96 568,104 V130 Q568,138 576,138 H660"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="4s" begin="0s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#1F4FD8" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="4s" begin="2s" repeatCount="indefinite" path="M108,138 H376 Q384,138 384,146 V172 Q384,180 392,180 H560 Q568,180 568,172 V146 Q568,138 576,138 H660"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="4s" begin="2s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#0E8A64" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="3.5s" begin="0s" repeatCount="indefinite" path="M108,326 H660"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="3.5s" begin="0s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#0E8A64" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="3.5s" begin="1.75s" repeatCount="indefinite" path="M292,326 V418"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="3.5s" begin="1.75s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="6s" begin="0s" repeatCount="indefinite" path="M160,138 V104 V60 Q160,52 168,52 H872 Q880,52 880,60 V104 V326"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="6s" begin="0s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="5s" begin="1.5s" repeatCount="indefinite" path="M360,326 V360 V420 Q360,428 368,428 H752 Q760,428 760,420 V334 Q760,326 768,326 H792 H880"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="5s" begin="1.5s" repeatCount="indefinite"/></circle>
+<circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="6s" begin="3s" repeatCount="indefinite" path="M816,326 V292 V204 Q816,196 808,196 H552 H476"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="6s" begin="3s" repeatCount="indefinite"/></circle>
+</g>
+<rect x="32" y="104" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="32" y="104" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#1F4FD8" stroke-width="1.4"/>
+<rect x="32" y="114" width="5" height="48" rx="2" fill="#1F4FD8"/>
+<text x="110" y="136" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Claude Code</text>
+<text x="110" y="156" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">hooks · rules</text>
+<rect x="216" y="104" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="216" y="104" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#1F4FD8" stroke-width="1.4"/>
+<rect x="216" y="114" width="5" height="48" rx="2" fill="#1F4FD8"/>
+<text x="294" y="136" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">CI</text>
+<text x="294" y="156" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">GitHub Actions</text>
+<rect x="400" y="68" width="152" height="56" rx="8" fill="#FFFFFF"/>
+<rect x="400" y="68" width="152" height="56" rx="8" fill="#FFFFFF" stroke="#1F4FD8" stroke-width="1.4"/>
+<rect x="400" y="78" width="5" height="36" rx="2" fill="#1F4FD8"/>
+<text x="478" y="94" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">AI review</text>
+<text x="478" y="114" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Claude in CI</text>
+<rect x="400" y="152" width="152" height="56" rx="8" fill="#FFFFFF"/>
+<rect x="400" y="152" width="152" height="56" rx="8" fill="rgba(31,79,216,0.10)" stroke="#1F4FD8" stroke-width="2"/>
+<rect x="400" y="162" width="5" height="36" rx="2" fill="#1F4FD8"/>
+<text x="478" y="178" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Evals gate</text>
+<text x="478" y="198" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">LLM judge</text>
+<rect x="584" y="104" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="584" y="104" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#1F4FD8" stroke-width="1.4"/>
+<rect x="584" y="114" width="5" height="48" rx="2" fill="#1F4FD8"/>
+<text x="662" y="136" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Deploy</text>
+<text x="662" y="156" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Pages · Worker</text>
+<rect x="32" y="292" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="32" y="292" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#0E8A64" stroke-width="1.4"/>
+<rect x="32" y="302" width="5" height="48" rx="2" fill="#0E8A64"/>
+<text x="110" y="324" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Visitor</text>
+<text x="110" y="344" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Turnstile</text>
+<rect x="216" y="292" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="216" y="292" width="152" height="68" rx="8" fill="rgba(14,138,100,0.10)" stroke="#0E8A64" stroke-width="2"/>
+<rect x="216" y="302" width="5" height="48" rx="2" fill="#0E8A64"/>
+<text x="294" y="324" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Worker</text>
+<text x="294" y="344" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Cloudflare</text>
+<rect x="400" y="292" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="400" y="292" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#0E8A64" stroke-width="1.4"/>
+<rect x="400" y="302" width="5" height="48" rx="2" fill="#0E8A64"/>
+<text x="478" y="324" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">AI Gateway</text>
+<text x="478" y="344" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">spend limit</text>
+<rect x="584" y="292" width="152" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="584" y="292" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#0E8A64" stroke-width="1.4"/>
+<rect x="584" y="302" width="5" height="48" rx="2" fill="#0E8A64"/>
+<text x="662" y="324" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Haiku 5.5</text>
+<text x="662" y="344" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Anthropic API</text>
+<rect x="216" y="392" width="120" height="52" rx="8" fill="#FFFFFF"/>
+<rect x="216" y="392" width="120" height="52" rx="8" fill="#FFFFFF" stroke="#0E8A64" stroke-width="1.4"/>
+<rect x="216" y="402" width="5" height="32" rx="2" fill="#0E8A64"/>
+<text x="278" y="416" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">D1</text>
+<text x="278" y="436" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">limits</text>
+<rect x="792" y="104" width="176" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="792" y="104" width="176" height="68" rx="8" fill="#FFFFFF" stroke="#D9480F" stroke-width="1.4"/>
+<rect x="792" y="114" width="5" height="48" rx="2" fill="#D9480F"/>
+<text x="882" y="136" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">OTel Collector</text>
+<text x="882" y="156" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">local + CI</text>
+<rect x="792" y="292" width="176" height="68" rx="8" fill="#FFFFFF"/>
+<rect x="792" y="292" width="176" height="68" rx="8" fill="#FFFFFF" stroke="#D9480F" stroke-width="1.4"/>
+<rect x="792" y="302" width="5" height="48" rx="2" fill="#D9480F"/>
+<text x="882" y="324" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Langfuse</text>
+<text x="882" y="344" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">traces · cost</text>
+<rect x="792" y="436" width="176" height="48" rx="8" fill="#FFFFFF"/>
+<rect x="792" y="436" width="176" height="48" rx="8" fill="#FFFFFF" stroke="#D9480F" stroke-width="1.4"/>
+<rect x="792" y="446" width="5" height="28" rx="2" fill="#D9480F"/>
+<text x="882" y="458" fill="#15171A" font-size="18" font-weight="600" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">Telegram</text>
+<text x="882" y="478" fill="#4B5563" font-size="14" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle">alerts</text>
+<rect x="16" y="516" width="18" height="18" rx="4" fill="rgba(31,79,216,0.10)" stroke="#1F4FD8" stroke-width="1.6"/>
+<text x="42" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">delivery</text>
+<rect x="148" y="516" width="18" height="18" rx="4" fill="rgba(14,138,100,0.10)" stroke="#0E8A64" stroke-width="1.6"/>
+<text x="174" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">runtime</text>
+<rect x="280" y="516" width="18" height="18" rx="4" fill="rgba(217,72,15,0.09)" stroke="#D9480F" stroke-width="1.6"/>
+<text x="306" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">observability</text>
+<line x1="412" y1="525" x2="448" y2="525" stroke="#4B5563" stroke-width="1.6" stroke-dasharray="6,5"/>
+<text x="458" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">async: alerts, feedback</text>
+<rect x="644" y="516" width="18" height="18" rx="4" fill="rgba(31,79,216,0.10)" stroke="#1F4FD8" stroke-width="2"/>
+<text x="670" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">key: evals gate, Worker</text>
+</svg>
