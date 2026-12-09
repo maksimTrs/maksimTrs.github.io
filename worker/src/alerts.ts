@@ -17,6 +17,7 @@ export type AlertKind =
   | "budget_month_80"
   | "budget_month_100"
   | "upstream_error"
+  | "prompt_leak"
   | "daily_digest"
   | SpikeKind;
 
@@ -174,6 +175,13 @@ export const upstreamError = (
     hourOf(now),
     text.upstreamError(failure),
   );
+
+/** An answer started to print the prompt and was cut (src/leak.ts): once an hour at most. */
+export const promptLeak = (
+  db: D1Database,
+  telegram: Telegram | null,
+  now: number,
+) => alert(db, telegram, now, "prompt_leak", hourOf(now), text.promptLeak());
 
 /** Per-hour ceiling of a spike counter: past it the count stops, so an attack costs no more
  *  D1 writes than this; any threshold below it still trips. */

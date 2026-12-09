@@ -106,6 +106,7 @@ const SUGGESTED = [
     readSaved,
     refusalFor,
     UNAVAILABLE,
+    WITHHELD,
     writeSaved,
     type Refusal,
     type SavedChat,
@@ -372,7 +373,8 @@ const SUGGESTED = [
     }
   }
 
-  /** Streams the answer into `answer`; resolves false if the stream broke. */
+  /** Streams the answer into `answer`; resolves false if the stream broke. A withheld answer
+   *  resolves true with WITHHELD in place of the text. */
   async function stream(res: Response, answer: HTMLElement): Promise<boolean> {
     const body = res.body;
     if (!body) return false;
@@ -392,6 +394,10 @@ const SUGGESTED = [
           // Follows the answer unless the visitor scrolled up to read.
           if (atEnd) conversation.scrollTop = conversation.scrollHeight;
         } else if (event === "done") {
+          return true;
+        } else if (event === "withheld") {
+          // The Worker cut an answer that started to print the prompt: drop what showed.
+          answer.textContent = WITHHELD;
           return true;
         } else if (event === "error") {
           return false;

@@ -417,3 +417,25 @@ export function digest(n: DigestNumbers): AlertText {
         ],
   };
 }
+
+/** The Worker cut an answer that started to print the prompt (src/leak.ts). */
+export function promptLeak(): AlertText {
+  return {
+    icon: "🟡",
+    title: "Ответ с куском промпта оборван",
+    lines: [
+      "<b>Что:</b> модель начала печатать свои инструкции (8 слов правил подряд, canary или теги промпта) — Worker оборвал ответ до этого куска.",
+      "<b>Посетитель:</b> увидел «I can’t answer that…», ответ не сохранён в историю. Остальные посетители не затронуты.",
+      "<b>Вероятно:</b> кто-то вытаскивает system prompt (jailbreak). Правила и так лежат в публичном репо, так что утечки данных нет — это сигнал атаки.",
+      "<i>Следующий такой алерт — не раньше чем через час.</i>",
+    ],
+    steps: [
+      logs(false),
+      {
+        text: "Повторяется часто — прогнать red-team по правилам (GitHub, ветка main):",
+        cmd: "gh workflow run redteam.yml",
+      },
+      killSwitch("Идёт массовая атака"),
+    ],
+  };
+}

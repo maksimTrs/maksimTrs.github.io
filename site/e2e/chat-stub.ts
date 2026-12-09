@@ -22,18 +22,21 @@ const turnstileStub = `
   };
 `;
 
-/** The event stream of a whole answer, as the Worker sends it. */
-export const answerStream = (chunks: string[]) =>
+/** The event stream of a whole answer, as the Worker sends it; `withheld` ends it as the
+ *  Worker does when the answer starts to print the prompt. */
+export const answerStream = (chunks: string[], withheld = false) =>
   [
     ...chunks.map(
       (text) => `event: text\ndata: ${JSON.stringify({ text })}\n\n`,
     ),
-    `event: done\ndata: {"stopReason":"end_turn"}\n\n`,
+    withheld
+      ? `event: withheld\ndata: {}\n\n`
+      : `event: done\ndata: {"stopReason":"end_turn"}\n\n`,
   ].join("");
 
 /** A reply of /api/chat: a streamed answer, or a refusal with its status. */
 export type ChatReply =
-  | { answer: string[] }
+  | { answer: string[]; withheld?: boolean }
   | { status: number; body: object; headers?: Record<string, string> };
 
 export interface Seen {
@@ -87,7 +90,7 @@ export async function stubChatBackend(
     return "answer" in reply
       ? route.fulfill({
           contentType: "text/event-stream; charset=utf-8",
-          body: answerStream(reply.answer),
+          body: answerStream(reply.answer, reply.withheld),
         })
       : route.fulfill({
           status: reply.status,
