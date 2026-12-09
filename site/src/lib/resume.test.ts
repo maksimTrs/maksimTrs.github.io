@@ -12,6 +12,7 @@ describe("parseResumeBody on content/resume.md", () => {
     expect(resume.sections).toEqual([
       "Summary",
       "Work Experience",
+      "Projects",
       "Skills",
       "Languages",
       "Certifications",

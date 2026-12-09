@@ -1,4 +1,6 @@
 ---
+import NewTabLink from "./NewTabLink.astro";
+
 interface Props {
   name: string;
   location: string;
@@ -15,8 +17,8 @@ const { name, location, links } = Astro.props;
     </span>
     <span class="links">
       <a href="/privacy">Privacy</a>
-      <a href={links.linkedin}>LinkedIn</a>
-      <a href={links.github}>GitHub</a>
+      <NewTabLink href={links.linkedin}>LinkedIn</NewTabLink>
+      <NewTabLink href={links.github}>GitHub</NewTabLink>
     </span>
   </div>
 </footer>

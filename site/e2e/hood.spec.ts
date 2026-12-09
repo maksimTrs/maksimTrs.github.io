@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readArchitecture } from "../test/architecture-source";
 import { readPipeline } from "../test/pipeline-source";
+import { readProjectStats } from "../test/project-stats-source";
 
 // Expectations come from content/pipeline.json, not from strings copied into the test.
 const { nodes } = readPipeline();
@@ -22,6 +23,15 @@ test.beforeEach(async ({ page }) => {
 test("is collapsed on every page load", async ({ page }) => {
   const toggle = section(page).getByRole("button", { name: SHOW });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(body(page)).toBeHidden();
+});
+
+test("shows the project's numbers while collapsed", async ({ page }) => {
+  const stats = section(page).locator(".stats > div");
+  await expect(stats).toHaveText(
+    readProjectStats().map((s) => `${s.value}${s.label}`),
+  );
+  await expect(stats.first()).toBeVisible();
   await expect(body(page)).toBeHidden();
 });
 
@@ -299,14 +309,23 @@ test.describe("hero", () => {
   test("mini pipeline follows pipeline.json, planned stages marked", async ({
     page,
   }) => {
-    const stages = hero(page).getByRole("list", {
-      name: /how a change ships/i,
+    const mini = hero(page).getByRole("link", {
+      name: /every change to this site/i,
     });
     const expected = MINI.map((id) => {
       const n = nodes.find((x) => x.id === id);
       if (!n) throw new Error(`no node ${id} in pipeline.json`);
       return n.status === "planned" ? `${n.label} planned` : n.label;
     });
-    await expect(stages.getByRole("listitem")).toHaveText(expected);
+    await expect(mini.getByRole("listitem")).toHaveText(expected);
+  });
+
+  test("mini pipeline opens the section", async ({ page }) => {
+    const mini = hero(page).getByRole("link", {
+      name: /every change to this site/i,
+    });
+    await expect(mini).toHaveAttribute("href", "#project");
+    await mini.click();
+    await expect(body(page)).toBeVisible();
   });
 });

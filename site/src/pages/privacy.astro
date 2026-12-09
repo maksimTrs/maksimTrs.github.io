@@ -2,11 +2,12 @@
 // The privacy notice for the chat (PLAN section 6). Plain and short: what is collected, why,
 // who processes it, for how long, and how to have it deleted. Linked from the consent screen.
 import Base from "../layouts/Base.astro";
+import NewTabLink from "../components/NewTabLink.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { loadResume } from "../lib/content";
 
 const resume = await loadResume();
-const UPDATED = "7 December 2026";
+const UPDATED = "9 December 2026";
 ---
 
 <Base
@@ -23,14 +24,14 @@ const UPDATED = "7 December 2026";
     <p>
       This site has an AI chat, “Ask about Maksim”, that answers questions about
       Maksim’s CV and about how the site is built. It is an AI assistant (Claude
-      by Anthropic), not Maksim. This notice covers the chat only: the rest of
-      the site has no analytics and sets no cookies.
+      by Anthropic). This notice covers the chat only: the rest of the site has
+      no analytics and sets no cookies.
     </p>
 
     <h2>Who is responsible</h2>
     <p>
       {resume.name}, {resume.location}. Contact:{" "}
-      <a href={resume.links.linkedin}>LinkedIn</a>.
+      <NewTabLink href={resume.links.linkedin}>LinkedIn</NewTabLink>.
     </p>
 
     <h2>What is collected, and why</h2>
@@ -41,10 +42,9 @@ const UPDATED = "7 December 2026";
         answers.
       </li>
       <li>
-        <strong>A salted hash of your IP address</strong> (the /64 network for
-        IPv6) — to limit how many messages one visitor can send, and to make
-        your chat session work only from your address. The address itself is not
-        stored.
+        <strong>A one-way code made from your IP address</strong> — to limit how
+        many messages one visitor can send, and to make your chat session work
+        only from your address. The address itself is not stored.
       </li>
       <li>
         <strong>The Turnstile check</strong> — Cloudflare’s bot check runs when
@@ -77,14 +77,10 @@ const UPDATED = "7 December 2026";
     <h2>How long it is kept</h2>
     <ul>
       <li>Questions and answers: 30 days, then deleted automatically.</li>
-      <li>Hashed IP: deleted within two days, once the limit window ends.</li>
+      <li>IP code: deleted within two days, once the limit window ends.</li>
       <li>
         Request metadata (no text): kept in a rolling log of recent requests;
         the oldest entries are deleted automatically.
-      </li>
-      <li>
-        Questions with personal details removed may be kept without a time
-        limit, to test the quality of the chat’s answers.
       </li>
     </ul>
 
@@ -92,12 +88,14 @@ const UPDATED = "7 December 2026";
     <ul>
       <li>
         <strong>Delete your conversation</strong> with “Delete conversation” in
-        the chat: every stored message of your session is removed at once. After
-        the session ends (one hour), ask on LinkedIn instead.
+        the chat: every stored message of your session is removed at once. A
+        session lasts one hour; after that, the conversation is deleted
+        automatically after 30 days.
       </li>
       <li>
         Ask what is stored about you, have it corrected or deleted, or withdraw
-        consent — on <a href={resume.links.linkedin}>LinkedIn</a>.
+        consent — on{" "}
+        <NewTabLink href={resume.links.linkedin}>LinkedIn</NewTabLink>.
       </li>
     </ul>
 

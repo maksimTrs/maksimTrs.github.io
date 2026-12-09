@@ -1,0 +1,42 @@
+---
+// A link that opens in a new tab: profiles, and the privacy notice from inside the chat.
+// The ↗ says so to the eye and the hidden text to a screen reader (WCAG technique G201);
+// noopener keeps the other page away from this one.
+// `...rest` carries the parent's data-astro-cid-*, so its scoped `a` styles still apply.
+interface Props {
+  href: string;
+  class?: string;
+}
+
+const { href, class: className, ...rest } = Astro.props;
+---
+
+<a
+  href={href}
+  class={className}
+  target="_blank"
+  rel="noopener noreferrer"
+  {...rest}
+>
+  <slot />
+  <span class="new-tab" aria-hidden="true">
+    ↗
+  </span>
+  <span class="visually-hidden">(opens in a new tab)</span>
+</a>
+
+<style>
+  .new-tab {
+    margin-left: 0.15em;
+    font-size: 0.85em;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

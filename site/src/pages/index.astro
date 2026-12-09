@@ -6,11 +6,17 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import Skills from "../components/Skills.astro";
 import UnderTheHood from "../components/UnderTheHood.astro";
-import { loadArchitecture, loadPipeline, loadResume } from "../lib/content";
+import {
+  loadArchitecture,
+  loadPipeline,
+  loadProjectStats,
+  loadResume,
+} from "../lib/content";
 
 const resume = await loadResume();
 const pipeline = loadPipeline();
 const architecture = loadArchitecture();
+const stats = loadProjectStats();
 ---
 
 <Base title={`${resume.name} — ${resume.title}`} description={resume.lead}>
@@ -27,7 +33,11 @@ const architecture = loadArchitecture();
     />
     <Experience roles={resume.experience} />
     <Skills skills={resume.skills} />
-    <UnderTheHood pipeline={pipeline} architecture={architecture} />
+    <UnderTheHood
+      pipeline={pipeline}
+      architecture={architecture}
+      stats={stats}
+    />
   </main>
   <SiteFooter
     name={resume.name}

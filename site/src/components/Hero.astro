@@ -1,5 +1,6 @@
 ---
 import Chat from "./Chat.astro";
+import NewTabLink from "./NewTabLink.astro";
 import type { Pipeline } from "../lib/pipeline";
 
 interface Props {
@@ -35,8 +36,9 @@ const roleParts = title.split("|").map((part) => part.trim());
     ))}
   </p>
   <p class="contacts">
-    <span>{location}</span> · <a href={links.linkedin}>LinkedIn</a> ·{" "}
-    <a href={links.github}>GitHub</a>
+    <span>{location}</span> ·{" "}
+    <NewTabLink href={links.linkedin}>LinkedIn</NewTabLink> ·{" "}
+    <NewTabLink href={links.github}>GitHub</NewTabLink>
   </p>
 </section>
 
@@ -53,21 +55,31 @@ const roleParts = title.split("|").map((part) => part.trim());
           ↓
         </span>
       </a>
-      <ol class="mini" aria-label="How a change ships">
-        {stages.map((n) => (
-          <li class:list={{ ai: n.ai, planned: n.status === "planned" }}>
-            <span class="pill">
-              {n.label}
-              {n.status === "planned" && (
-                <>
-                  {" "}
-                  <span class="visually-hidden">planned</span>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <!-- The delivery chain in brief; the whole strip leads to the full graph. -->
+      <a class="mini" href="#project">
+        <span class="mini-caption">
+          Every change to this site: written by an AI agent, checked by hooks,
+          CI and AI, then shipped.
+        </span>
+        <ol class="mini-steps">
+          {stages.map((n) => (
+            <li class:list={{ ai: n.ai, planned: n.status === "planned" }}>
+              <span class="pill">
+                {n.label}
+                {n.status === "planned" && (
+                  <>
+                    {" "}
+                    <span class="visually-hidden">planned</span>
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <span class="mini-legend">
+          <span class="dot" aria-hidden="true"></span> AI check
+        </span>
+      </a>
     </div>
     <dl class="metrics">
       {metrics.map((metric) => (
@@ -172,22 +184,69 @@ const roleParts = title.split("|").map((part) => part.trim());
     outline-offset: 4px;
   }
 
-  /* Pills joined by short rules, wrapping and centred, between two hairlines. */
+  /* Caption, pills and legend between two hairlines: one link to the full graph. */
   .mini {
     align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 160px;
+    padding: 16px;
+    box-sizing: border-box;
+    border-block: 1px solid var(--color-text);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .mini:hover {
+    background: #f3f6fd;
+  }
+
+  .mini:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  .mini-caption {
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--color-text-secondary);
+  }
+
+  .mini:hover .mini-caption {
+    color: var(--color-text);
+  }
+
+  /* Pills joined by short rules, wrapping and centred. */
+  .mini-steps {
     display: flex;
     flex-wrap: wrap;
     align-content: center;
     align-items: center;
     justify-content: center;
     gap: 12px 0;
-    min-height: 160px;
     margin: 0;
-    padding: 16px;
-    box-sizing: border-box;
-    border-block: 1px solid var(--color-text);
+    padding: 0;
     list-style: none;
     font: 13px var(--font-mono);
+  }
+
+  .mini-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 12px var(--font-mono);
+    color: var(--color-accent);
+  }
+
+  .mini-legend .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
   }
 
   .mini li {
