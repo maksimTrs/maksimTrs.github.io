@@ -171,26 +171,26 @@
       "label": "Chat API",
       "sub": "Cloudflare Worker",
       "ai": true,
-      "status": "planned",
+      "status": "live",
       "runsOn": "cloud",
       "jobs": [],
       "title": "Chat API — the guarded door",
       "what": "The chat at the top of this page. Every message passes bot protection and limits before it reaches the model.",
       "runs": [
-        { "text": "Cloudflare Worker + D1", "status": "planned" },
-        { "text": "AI Gateway → Claude Haiku", "status": "planned" },
-        { "text": "Budget used up → the chat pauses until tomorrow", "status": "planned" }
+        { "text": "Cloudflare Worker + D1", "status": "live" },
+        { "text": "AI Gateway → Claude Haiku", "status": "live" },
+        { "text": "Budget used up → the chat pauses until tomorrow", "status": "live" }
       ],
       "checks": [
-        { "text": "Consent click → Turnstile → signed session token", "status": "planned" },
-        { "text": "Rate limits per session and per visitor", "status": "planned" },
-        { "text": "Budget reserved atomically before every call", "status": "planned" },
-        { "text": "Answers only from the CV, 2–5 sentences", "status": "planned" }
+        { "text": "Consent click → Turnstile → signed session token", "status": "live" },
+        { "text": "Rate limits per session and per visitor", "status": "live" },
+        { "text": "Budget reserved atomically before every call", "status": "live" },
+        { "text": "Answers only from the CV, 2–5 sentences", "status": "live" }
       ],
       "limits": [
-        { "text": "Daily and monthly hard caps on spend", "status": "planned" },
-        { "text": "Kill switch: one command pauses the chat", "status": "planned" },
-        { "text": "Chats kept 30 days, deletable any time", "status": "planned" }
+        { "text": "Daily and monthly hard caps on spend", "status": "live" },
+        { "text": "Kill switch: one command pauses the chat", "status": "live" },
+        { "text": "Chats kept 30 days, deletable any time", "status": "live" }
       ]
     },
     {

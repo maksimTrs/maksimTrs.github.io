@@ -8,7 +8,7 @@
       "status": "live",
       "items": [
         { "text": "Astro site, GSAP motion", "status": "live" },
-        { "text": "Chat widget", "status": "planned" }
+        { "text": "Chat widget", "status": "live" }
       ]
     },
     {
@@ -54,30 +54,30 @@
       "id": "worker",
       "title": "Worker /api/chat",
       "ai": false,
-      "status": "planned",
+      "status": "live",
       "items": [
-        { "text": "Consent → Turnstile → signed session", "status": "planned" },
-        { "text": "Rate limits + atomic budget reserve", "status": "planned" },
-        { "text": "Prompt = resume.md + project notes", "status": "planned" },
-        { "text": "Cron: hourly checks, 30-day cleanup", "status": "planned" }
+        { "text": "Consent → Turnstile → signed session", "status": "live" },
+        { "text": "Rate limits + atomic budget reserve", "status": "live" },
+        { "text": "Prompt = resume.md + project notes", "status": "live" },
+        { "text": "Cron: hourly checks, 30-day cleanup", "status": "live" }
       ]
     },
     {
       "id": "gateway",
       "title": "AI Gateway",
       "ai": true,
-      "status": "planned",
-      "items": [{ "text": "Spend limit, logs", "status": "planned" }]
+      "status": "live",
+      "items": [{ "text": "Spend limit, logs", "status": "live" }]
     },
     {
       "id": "d1",
       "title": "D1 · SQLite",
       "ai": false,
-      "status": "planned",
+      "status": "live",
       "items": [
-        { "text": "Budget reserve, sessions, 👍 / 👎", "status": "planned" },
-        { "text": "Chats + IP hashes, 30-day TTL", "status": "planned" },
-        { "text": "Alert dedup, kill switch", "status": "planned" }
+        { "text": "Budget reserve, sessions", "status": "live" },
+        { "text": "Chats + IP hashes, 30-day TTL", "status": "live" },
+        { "text": "Alert dedup, kill switch", "status": "live" }
       ]
     },
     {
@@ -86,9 +86,9 @@
       "ai": true,
       "status": "live",
       "items": [
-        { "text": "Chat workspace — Haiku, monthly cap", "status": "planned" },
+        { "text": "Chat workspace — Haiku, monthly cap", "status": "live" },
         { "text": "Evals workspace — its own cap", "status": "live" },
-        { "text": "Spend alerts by email", "status": "planned" }
+        { "text": "Spend alerts by email", "status": "live" }
       ]
     },
     {

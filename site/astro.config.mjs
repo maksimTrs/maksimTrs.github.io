@@ -36,12 +36,12 @@ export default defineConfig({
   },
   env: {
     schema: {
-      // Is the chat shown to every visitor? Off until the red team (stage 7); with it off,
-      // `?chat=1` still shows the chat to the owner and to previews.
+      // Is the chat shown to every visitor? On since stage 7 (after a green red team).
+      // CHAT_PUBLIC=false at build time hides it again; `?chat=1` still shows it then.
       CHAT_PUBLIC: envField.boolean({
         context: "client",
         access: "public",
-        default: false,
+        default: true,
       }),
       // Where the chat backend lives, and the Turnstile widget it checks. Both are public.
       CHAT_API_URL: envField.string({
