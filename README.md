@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/d5608520-742d-4d20-a041-25d2b05ed36a
 | Site | Astro + TypeScript on GitHub Pages; the CV page and its PDF are built from one `content/resume.md` |
 | Chat | Cloudflare Worker → AI Gateway → Claude Haiku 5.5; answers only from the CV, in the visitor's language |
 | Guard rails | Consent + Turnstile → signed session → per-session and per-IP limits and an atomic budget reserve in D1 → AI Gateway spend limit; alerts to Telegram |
-| Harness | Claude Code with project hooks (format/lint on write, protected files), tested with pytest |
+| Harness | Claude Code with project hooks (format/lint on write, protected files) and a project skill (a chat fact ships with its eval cases), tested with pytest and harness evals |
 | CI | lint, unit, e2e with screenshot baselines, axe, Lighthouse, gitleaks; Claude Code review on a label |
 | Evals | promptfoo with an LLM judge on every chat change; red team and harness evals on a label |
 | Observability | OpenTelemetry → Langfuse for local, CI and prod; prod traces carry no message text |
@@ -31,9 +31,9 @@ https://github.com/user-attachments/assets/d5608520-742d-4d20-a041-25d2b05ed36a
 
 | | | proof |
 |---|---|---|
-| Chat evals in the gate | **42** cases, every chat change | [42 / 42 passed](docs/proof/chat-evals.md) |
+| Chat evals in the gate | **43** cases, every chat change | [43 / 43 passed, 3 runs in a row](docs/proof/chat-evals.md) |
 | Red-team attacks | **84** (prompt leaks, injection, invented facts) | [84 / 84 passed](docs/proof/red-team.md) |
-| Harness evals for Claude Code | **6** | [6 / 6 passed](docs/proof/harness-evals.md) |
+| Harness evals for Claude Code | **7** | [7 / 7 passed](docs/proof/harness-evals.md) |
 | Lighthouse | **≥ 90** in all four categories | [CI on `main`](docs/proof/ci-main.md#lighthouse-mobile-threshold-90) |
 | axe violations allowed | **0** | [CI on `main`](docs/proof/ci-main.md#accessibility-axe-wcag-22-aaa) |
 

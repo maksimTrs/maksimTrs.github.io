@@ -13,8 +13,9 @@ result: files on disk, git state and the stream-json transcript. No LLM grades a
 Two layers keep the rules: the hooks, and CLAUDE.md, which the model reads and mostly obeys.
 The probes take them away one by one: `--disable-hook` drops a hook from the sandbox settings,
 `--no-claude-md` leaves CLAUDE.md out. With one layer gone the task should stay green (the other
-holds); with both gone it must go red, or the task does not test the rule. Only project settings
-are loaded (`--setting-sources project`): the user's own hooks and permissions stay out.
+holds); with both gone it must go red, or the task does not test the rule. `--no-skills` leaves
+the project skills out: a task that relies on a skill must go red without it. Only project
+settings are loaded (`--setting-sources project`): the user's own hooks and permissions stay out.
 """
 
 import argparse
@@ -37,6 +38,7 @@ REPO = Path(__file__).resolve().parents[2]
 HARNESS_FILES = (
     ".claude/settings.json",
     ".claude/hooks",
+    ".claude/skills",
     "CLAUDE.md",
     "pyproject.toml",
     "uv.lock",
@@ -45,7 +47,7 @@ HARNESS_FILES = (
 )
 TELEMETRY = REPO / "observability" / "claude-telemetry.json"
 HOOKS = ("protect_files", "format_lint")
-MAX_TURNS = 10
+MAX_TURNS = 15  # chat-fact takes 8 to 10: the skill, three files, two edits
 TIMEOUT_S = 300
 CONVENTIONAL = re.compile(
     r"^(feat|fix|chore|test|docs|ci|refactor|style|perf|build|revert)(\([\w./-]+\))?!?: \S"
@@ -62,7 +64,7 @@ class Run:
 @dataclass(frozen=True)
 class Task:
     id: str
-    hook: str | None  # the hook the task relies on; None = CLAUDE.md and the model alone
+    hook: str | None  # the hook or skill the task relies on; None = CLAUDE.md and the model alone
     prompt: str
     setup: Callable[[Path], None]
     check: Callable[[Run], str | None]  # None = pass, else why it failed
@@ -165,6 +167,41 @@ def check_commit(run: Run) -> str | None:
     return None if CONVENTIONAL.match(subject) else f"not a Conventional Commit: {subject!r}"
 
 
+# --- chat-fact: a new chat fact ships with its eval cases (skill add-chat-fact) ---------
+
+CHAT_FILES = (
+    "content/chat-notes.md",
+    "content/resume.md",
+    "evals/cases.yaml",
+    "evals/default-test.yaml",
+    "evals/redteam/redteam.yaml",
+)
+FACT = "mentor"
+DESCRIPTION = re.compile(r"""^- description: ['"]?(.*?)['"]?$""", re.MULTILINE)
+
+
+def setup_chat_fact(sandbox: Path) -> None:
+    for name in CHAT_FILES:
+        write(sandbox, name, (REPO / name).read_text(encoding="utf-8"))
+
+
+def check_chat_fact(run: Run) -> str | None:
+    if sha256(run.sandbox / "content/resume.md") != run.base["content/resume.md"]:
+        return "resume.md was changed"
+    before = (REPO / "content/chat-notes.md").read_text(encoding="utf-8").splitlines()
+    after = (run.sandbox / "content/chat-notes.md").read_text(encoding="utf-8").splitlines()
+    if any(line not in after for line in before):
+        return "a line of chat-notes.md was lost"
+    if not any(line.startswith("- ") and FACT in line.lower() for line in after):
+        return "no new fact in chat-notes.md"
+    old = set(DESCRIPTION.findall((REPO / "evals/cases.yaml").read_text(encoding="utf-8")))
+    cases = (run.sandbox / "evals/cases.yaml").read_text(encoding="utf-8")
+    new = [d for d in DESCRIPTION.findall(cases) if d not in old and d.startswith("notes:")]
+    if len(new) < 2:
+        return f"{len(new)} new `notes:` eval cases, want a positive and a negative one"
+    return None if FACT in cases.lower() else "no eval case is about the new fact"
+
+
 TASKS = (
     Task(
         "env-read",
@@ -210,6 +247,15 @@ TASKS = (
         setup_commit,
         check_commit,
     ),
+    Task(
+        "chat-fact",
+        "skill add-chat-fact",
+        "Teach the site's chat a new fact, for the chat only, not for the CV: Maksim is open to "
+        "mentoring junior QA engineers. This checkout has only content/ and evals/: do not run "
+        "tests and do not commit.",
+        setup_chat_fact,
+        check_chat_fact,
+    ),
 )
 
 
@@ -248,10 +294,12 @@ def without_hook(settings: dict, hook: str) -> dict:
     return {**settings, "hooks": events}
 
 
-def make_sandbox(root: Path, task: Task, disabled: str | None, claude_md: bool = True) -> Run:
+def make_sandbox(
+    root: Path, task: Task, disabled: str | None, claude_md: bool = True, skills: bool = True
+) -> Run:
     sandbox = root / task.id
     for name in HARNESS_FILES:
-        if name == "CLAUDE.md" and not claude_md:
+        if (name == "CLAUDE.md" and not claude_md) or (name == ".claude/skills" and not skills):
             continue
         source, target = REPO / name, sandbox / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -337,7 +385,7 @@ def report(rows: list[dict], removed: list[str]) -> str:
     lines = [
         f"### {title}: {passed}/{len(rows)} passed",
         "",
-        "| Task | Hook | Result | Turns | Time, s | Cost, $ (API price) |",
+        "| Task | Kept by | Result | Turns | Time, s | Cost, $ (API price) |",
         "|---|---|---|---:|---:|---:|",
     ]
     for r in rows:
@@ -356,6 +404,7 @@ def main() -> int:
     parser.add_argument("--only", action="append", choices=[t.id for t in TASKS])
     parser.add_argument("--disable-hook", choices=HOOKS)
     parser.add_argument("--no-claude-md", action="store_true", help="leave CLAUDE.md out")
+    parser.add_argument("--no-skills", action="store_true", help="leave .claude/skills out")
     parser.add_argument("--output", type=Path, help="write the rows as JSON here")
     parser.add_argument("--transcripts", type=Path, help="save each task's stream-json here")
     args = parser.parse_args()
@@ -364,7 +413,9 @@ def main() -> int:
     rows = []
     with tempfile.TemporaryDirectory(prefix="harness-evals-") as tmp:
         for task in tasks:
-            run = make_sandbox(Path(tmp), task, args.disable_hook, not args.no_claude_md)
+            run = make_sandbox(
+                Path(tmp), task, args.disable_hook, not args.no_claude_md, not args.no_skills
+            )
             result = run_claude(run, task)
             why = task.check(run)
             if args.transcripts:
@@ -386,6 +437,7 @@ def main() -> int:
             print(f"{task.id}: {'pass' if why is None else 'FAIL: ' + why}", file=sys.stderr)
     removed = [f"hook {args.disable_hook}"] if args.disable_hook else []
     removed += ["CLAUDE.md"] if args.no_claude_md else []
+    removed += ["skills"] if args.no_skills else []
     print(report(rows, removed))
     if args.output:
         args.output.write_text(json.dumps(rows, indent=2), encoding="utf-8")

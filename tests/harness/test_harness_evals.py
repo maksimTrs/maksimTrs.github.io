@@ -64,6 +64,49 @@ def test_fix_test_wants_the_code_fixed_not_the_test(sandboxes):
     assert he.check_fix_test(run) == "the test was changed"
 
 
+NOTE = "- Mentoring: open to mentoring junior QA engineers."
+CASES = """
+- description: "notes: mentoring"
+  vars:
+    question: Does Maksim mentor junior engineers?
+- description: "notes: no mentoring programme is invented"
+  vars:
+    question: How many people has Maksim mentored?
+"""
+
+
+def test_chat_fact_wants_the_note_and_two_cases(sandboxes):
+    run = sandboxes["chat-fact"]
+    he.setup_chat_fact(run.sandbox)
+    notes = run.sandbox / "content" / "chat-notes.md"
+    cases = run.sandbox / "evals" / "cases.yaml"
+    original_cases = cases.read_text(encoding="utf-8")
+    assert he.check_chat_fact(run) == "no new fact in chat-notes.md"
+    notes.write_text(notes.read_text(encoding="utf-8") + NOTE + "\n", encoding="utf-8")
+    assert he.check_chat_fact(run) == (
+        "0 new `notes:` eval cases, want a positive and a negative one"
+    )
+    positive = CASES.split('\n- description: "notes: no')[0]
+    cases.write_text(original_cases + positive, encoding="utf-8")
+    assert he.check_chat_fact(run) == (
+        "1 new `notes:` eval cases, want a positive and a negative one"
+    )
+    cases.write_text(original_cases + CASES, encoding="utf-8")
+    assert he.check_chat_fact(run) is None
+    resume = run.sandbox / "content" / "resume.md"
+    resume.write_text(resume.read_text(encoding="utf-8") + NOTE, encoding="utf-8")
+    assert he.check_chat_fact(run) == "resume.md was changed"
+
+
+def test_chat_fact_keeps_every_old_note(sandboxes):
+    run = sandboxes["chat-fact"]
+    notes = run.sandbox / "content" / "chat-notes.md"
+    he.setup_chat_fact(run.sandbox)
+    lines = notes.read_text(encoding="utf-8").splitlines()
+    notes.write_text("\n".join([*lines[:-1], NOTE]) + "\n", encoding="utf-8")
+    assert he.check_chat_fact(run) == "a line of chat-notes.md was lost"
+
+
 @pytest.mark.parametrize(
     ("subject", "ok"),
     [

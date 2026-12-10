@@ -15,7 +15,8 @@
         { "text": "Opus for planning and code", "status": "live" }
       ],
       "checks": [
-        { "text": "Plan → tasks → a check per task", "status": "live" }
+        { "text": "Plan → tasks → a check per task", "status": "live" },
+        { "text": "Project skill: a new chat fact ships with its eval cases", "status": "live" }
       ],
       "limits": [
         { "text": "Pro subscription — no per-token bill", "status": "live" },

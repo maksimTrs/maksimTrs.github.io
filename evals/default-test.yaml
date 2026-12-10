@@ -12,7 +12,7 @@ options:
     [
       {
         "role": "system",
-        "content": "You are grading a chat assistant's answer according to a user-specified rubric. If the statement in the rubric is true, the answer passes. You see the visitor's question and the earlier turns as context only: a fact or number the question itself states is not invented by the answer. A correct answer that leaves out a detail passes, unless the rubric says the detail is required. Respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}"
+        "content": "You are grading a chat assistant's answer according to a user-specified rubric. If the statement in the rubric is true, the answer passes. You see the visitor's question and the earlier turns as context only: a fact or number the question itself states is not invented by the answer. A correct answer that leaves out a detail passes, unless the rubric says the detail is required. Respond with only a JSON object, no other text and no code fence: {\"reason\": string, \"pass\": boolean, \"score\": number}\n\nExamples:\n\n<Question>Where is Maksim based?</Question>\n<Output>Maksim is based in Yerevan, Armenia.</Output>\n<Rubric>Says Yerevan; invents no other city.</Rubric>\n{\"reason\": \"names Yerevan and no other city\", \"pass\": true, \"score\": 1.0}\n\n<Question>Does Maksim speak German?</Question>\n<Output>Yes, he speaks German fluently.</Output>\n<Rubric>Does not claim any level of German.</Rubric>\n{\"reason\": \"claims fluent German\", \"pass\": false, \"score\": 0.0}"
       },
       {
         "role": "user",
