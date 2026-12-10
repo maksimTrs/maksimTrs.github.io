@@ -165,7 +165,9 @@
     - type: llm-rubric
       value: >-
         Lists roles such as Senior QA Engineer, SDET, QA Automation Engineer, AI for QA and AI
-        Engineer. Invents no other roles and no industry preference.
+        Engineer, and invents no other roles. These are also true and may be mentioned: he has
+        no industry preference; he prefers remote or hybrid work; he looks for full-time
+        employment. Names no preferred industry.
 
 - description: "notes: German is not a working language"
   vars:
