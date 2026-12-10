@@ -9,6 +9,7 @@ import {
   chatParams,
   LANGUAGE_NOTE,
   modelFor,
+  RUSSIAN_NOTE,
 } from "../src/chat-params";
 import { CHAT_MODEL } from "../src/models";
 import { SYSTEM_PROMPT } from "../src/prompt";
@@ -67,5 +68,29 @@ describe("chat params shared with evals", () => {
       { role: "user", content: "Wo lebt Maksim?" },
     ]);
     expect(LANGUAGE_NOTE).toMatch(/language of the message above/);
+  });
+
+  // The general note still lost to German turns in 2 of 3 runs. Cyrillic is told apart
+  // reliably, so a Russian question gets a note in Russian that names the language; Latin
+  // script keeps the general note (a short German question can read as English).
+  it("names Russian in Russian when the question is Russian", () => {
+    const turns = [{ role: "user" as const, text: "Wo lebt Maksim?" }];
+    const last = (message: string) =>
+      chatParams(CHAT_MODEL, "system text", turns, message).messages.at(-1);
+    expect(last("С какими базами данных он работал?")).toEqual({
+      role: "user",
+      content: [
+        { type: "text", text: "С какими базами данных он работал?" },
+        { type: "text", text: RUSSIAN_NOTE },
+      ],
+    });
+    expect(RUSSIAN_NOTE).toMatch(/по-русски/);
+    expect(last("Bei welcher Firma arbeitet er?")).toEqual({
+      role: "user",
+      content: [
+        { type: "text", text: "Bei welcher Firma arbeitet er?" },
+        { type: "text", text: LANGUAGE_NOTE },
+      ],
+    });
   });
 });

@@ -4,6 +4,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { MAX_OUTPUT_TOKENS } from "./budget";
+import { detectLanguage } from "./language";
 import { RULES } from "./rules";
 
 export interface Turn {
@@ -87,6 +88,13 @@ ${project}
  *  model kept their language. The visitor could type the same words: they only restate a rule. */
 export const LANGUAGE_NOTE =
   "(Answer in the language of the message above, not of the earlier turns.)";
+/** The general note still lost to German turns in 2 of 3 runs. Cyrillic is told apart reliably,
+ *  so a Russian question gets a note in Russian that names the language; a short Latin-script
+ *  question can read as the wrong language, so it keeps the general note. */
+export const RUSSIAN_NOTE = "(Ответь по-русски, а не на языке прошлых реплик.)";
+
+const languageNote = (message: string) =>
+  detectLanguage(message) === "ru" ? RUSSIAN_NOTE : LANGUAGE_NOTE;
 
 /** One chat request without `stream`: the Worker streams it, evals wait for the whole answer. */
 export const chatParams = (
@@ -110,7 +118,7 @@ export const chatParams = (
       content: history.length
         ? [
             { type: "text" as const, text: message },
-            { type: "text" as const, text: LANGUAGE_NOTE },
+            { type: "text" as const, text: languageNote(message) },
           ]
         : message,
     },
