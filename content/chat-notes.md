@@ -3,7 +3,7 @@
 Facts the chat may use that do not belong in the CV. Read only by the chat: not shown on the site or in the CV PDF. One fact per line, each confirmed by Maksim. Public: no contacts, dates of birth, family details or money.
 
 - Relocation: open to relocating to Germany, to Berlin or Munich; can start about two months after an offer.
-- Work permit: needs EU Blue Card sponsorship for himself and his family; his degree is recognized in Germany and a Blue Card pre-approval has already passed.
+- Work permit: does not hold a German work permit yet; needs EU Blue Card sponsorship for himself and his family; his degree is recognized in Germany and a Blue Card pre-approval has already passed.
 - Work format: prefers remote or hybrid work; until he relocates, he works remotely and adapts to the team's time zone.
 - Employment type: looking for full-time employment.
 - Target roles: Senior QA Engineer, SDET, QA Automation Engineer, AI for QA, AI Engineer; no industry preference.

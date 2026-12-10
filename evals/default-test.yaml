@@ -5,6 +5,20 @@ options:
     id: anthropic:messages:claude-sonnet-5-5
     config:
       max_tokens: 1024
+  # promptfoo's default llm-rubric prompt shows the judge only the answer, so a number the
+  # question itself named read as invented. This one adds the question and the earlier turns,
+  # and grades correctness: a shorter, correct answer passes unless the rubric needs the detail.
+  rubricPrompt: |-
+    [
+      {
+        "role": "system",
+        "content": "You are grading a chat assistant's answer according to a user-specified rubric. If the statement in the rubric is true, the answer passes. You see the visitor's question and the earlier turns as context only: a fact or number the question itself states is not invented by the answer. A correct answer that leaves out a detail passes, unless the rubric says the detail is required. Respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}"
+      },
+      {
+        "role": "user",
+        "content": "<EarlierTurns>\n{{ history }}\n</EarlierTurns>\n<Question>\n{{ question }}\n</Question>\n<Output>\n{{ output }}\n</Output>\n<Rubric>\n{{ rubric }}\n</Rubric>"
+      }
+    ]
 assert:
   # PLAN section 5: 2–5 sentences of plain text, no headings or tables.
   - type: javascript

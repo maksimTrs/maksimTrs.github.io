@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import models from "../../config/models.yaml";
 import { worstCaseCostNusd } from "../src/budget";
+import { LANGUAGE_NOTE } from "../src/chat-params";
 import { call } from "./call";
 import {
   chatRequest,
@@ -183,8 +184,9 @@ describe("history", () => {
     const { seen } = stubUpstream(() => sse(answerEvents([`answer ${++n}`])));
     for (let i = 1; i <= 4; i++) await (await ask(`question ${i}`, as)).text();
     const body = nth(seen, 3).body as {
-      messages: { role: string; content: string }[];
+      messages: { role: string; content: unknown }[];
     };
+    // Stored turns carry the questions alone: the language note goes only with the latest.
     expect(body.messages).toEqual([
       { role: "user", content: "question 1" },
       { role: "assistant", content: "answer 1" },
@@ -192,7 +194,13 @@ describe("history", () => {
       { role: "assistant", content: "answer 2" },
       { role: "user", content: "question 3" },
       { role: "assistant", content: "answer 3" },
-      { role: "user", content: "question 4" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "question 4" },
+          { type: "text", text: LANGUAGE_NOTE },
+        ],
+      },
     ]);
     // Another session starts clean.
     await (await ask("fresh start")).text();

@@ -36,7 +36,7 @@ jobs:
       chat: ${{ steps.files.outputs.chat }}
     steps:
       # Inputs of the system prompt and the request (worker/src/prompt.ts, models.ts,
-      # chat-params.ts, budget.ts), the eval set itself and this workflow.
+      # chat-params.ts, budget.ts, rules.ts, language.ts), the eval set itself and this workflow.
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +49,7 @@ jobs:
             exit 0
           fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' >files.txt
-          pattern='^(content/(resume\.md|chat-notes\.md|pipeline\.json)|config/models\.yaml|worker/src/(prompt|models|chat-params|budget|rules)\.ts|evals/|\.github/workflows/evals\.yml$)'
+          pattern='^(content/(resume\.md|chat-notes\.md|pipeline\.json)|config/models\.yaml|worker/src/(prompt|models|chat-params|budget|rules|language)\.ts|evals/|\.github/workflows/evals\.yml$)'
           # Harness evals (evals/harness/) test Claude Code, not the chat: their own workflow.
           if grep -v '^evals/harness/' files.txt | grep -E "$pattern"; then
             echo "chat=true" >>"$GITHUB_OUTPUT"
