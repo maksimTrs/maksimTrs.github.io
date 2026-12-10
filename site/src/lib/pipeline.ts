@@ -30,8 +30,6 @@ const node = z.object({
 const edge = z.object({
   from: z.string(),
   to: z.string(),
-  /** Feedback loop (drawn dashed): real chats flow back into evals. */
-  feedback: z.boolean().optional(),
 });
 
 export const pipelineSchema = z
@@ -62,7 +60,7 @@ export const pipelineSchema = z
       nodes.filter((n) => n.status === "live").map((n) => n.id),
     );
     for (const id of live) {
-      const inputs = edges.filter((e) => e.to === id && !e.feedback);
+      const inputs = edges.filter((e) => e.to === id);
       if (inputs.length && !inputs.some((e) => live.has(e.from)))
         fail(`${id}: a live node has a live input`);
     }

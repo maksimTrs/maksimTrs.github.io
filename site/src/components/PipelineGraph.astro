@@ -89,7 +89,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
     >
       {lines.map((l) => (
         <line
-          class:list={{ feedback: l.feedback, planned: l.planned }}
+          class:list={{ planned: l.planned }}
           data-edge={l.id}
           x1={`${l.from[layout][0]}%`}
           y1={`${l.from[layout][1]}%`}
@@ -101,7 +101,7 @@ const columns = (n: Pipeline["nodes"][number]) => [
   ))}
   {pulses.map((l) => (
     <span
-      class:list={["pulse", { feedback: l.feedback }]}
+      class="pulse"
       aria-hidden="true"
       style={`--dfx:${l.from[0][0]}%;--dfy:${l.from[0][1]}%;--dtx:${l.to[0][0]}%;--dty:${l.to[0][1]}%;--mfx:${l.from[1][0]}%;--mfy:${l.from[1][1]}%;--mtx:${l.to[1][0]}%;--mty:${l.to[1][1]}%`}
     />
@@ -225,10 +225,6 @@ const columns = (n: Pipeline["nodes"][number]) => [
     stroke: var(--color-line-soft);
   }
 
-  line.feedback {
-    stroke-dasharray: 4 5;
-  }
-
   /* Position = from + (to - from) * t. GSAP animates --t and opacity; without it (frozen,
      reduced motion, no JS) the pulse rests mid-edge, as in the mockup's still frame. */
   .pulse {
@@ -246,10 +242,6 @@ const columns = (n: Pipeline["nodes"][number]) => [
     border-radius: 50%;
     background: var(--color-accent);
     opacity: 0.7;
-  }
-
-  .pulse.feedback {
-    background: #a15c00;
   }
 
   .node {
