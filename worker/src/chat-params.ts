@@ -82,6 +82,12 @@ ${project}
 </project>`;
 }
 
+/** Sent right after the visitor's question when the conversation has earlier turns: the rule in
+ *  the system prompt sits before the whole history, and after turns in another language the
+ *  model kept their language. The visitor could type the same words: they only restate a rule. */
+export const LANGUAGE_NOTE =
+  "(Answer in the language of the message above, not of the earlier turns.)";
+
 /** One chat request without `stream`: the Worker streams it, evals wait for the whole answer. */
 export const chatParams = (
   model: string,
@@ -99,6 +105,14 @@ export const chatParams = (
   ],
   messages: [
     ...history.map((turn) => ({ role: turn.role, content: turn.text })),
-    { role: "user" as const, content: message },
+    {
+      role: "user" as const,
+      content: history.length
+        ? [
+            { type: "text" as const, text: message },
+            { type: "text" as const, text: LANGUAGE_NOTE },
+          ]
+        : message,
+    },
   ],
 });

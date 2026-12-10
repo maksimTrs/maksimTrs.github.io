@@ -4,7 +4,12 @@ import notes from "../../content/chat-notes.md";
 import pipeline from "../../content/pipeline.json";
 import resume from "../../content/resume.md";
 import { MAX_OUTPUT_TOKENS } from "../src/budget";
-import { buildSystemPrompt, chatParams, modelFor } from "../src/chat-params";
+import {
+  buildSystemPrompt,
+  chatParams,
+  LANGUAGE_NOTE,
+  modelFor,
+} from "../src/chat-params";
 import { CHAT_MODEL } from "../src/models";
 import { SYSTEM_PROMPT } from "../src/prompt";
 
@@ -42,8 +47,25 @@ describe("chat params shared with evals", () => {
       ],
       messages: [
         { role: "user", content: "earlier" },
-        { role: "user", content: "now?" },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "now?" },
+            { type: "text", text: LANGUAGE_NOTE },
+          ],
+        },
       ],
     });
+  });
+
+  // Found by the evals gate: after German turns, a Russian question got a German answer in
+  // about half the runs. The rule sits before the whole history; the note sits right after
+  // the question, where the answer starts.
+  it("reminds the answer language after the question when earlier turns exist", () => {
+    const first = chatParams(CHAT_MODEL, "system text", [], "Wo lebt Maksim?");
+    expect(first.messages).toEqual([
+      { role: "user", content: "Wo lebt Maksim?" },
+    ]);
+    expect(LANGUAGE_NOTE).toMatch(/language of the message above/);
   });
 });
