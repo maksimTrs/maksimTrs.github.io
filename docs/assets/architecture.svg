@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 556" width="1000" height="556" role="img" aria-labelledby="arch-title arch-desc">
 <title id="arch-title">ai-factory: how the system fits together</title>
-<desc id="arch-desc">Architecture of the ai-factory portfolio site. Delivery: Claude Code with hooks opens a pull request, GitHub Actions CI runs checks, then an AI review and an LLM-judged evals gate, then the site deploys to GitHub Pages and the chat Worker to Cloudflare. Runtime: a visitor passes Turnstile, the Cloudflare Worker enforces limits and budget in D1 and calls Claude Haiku 5.5 through AI Gateway. Observability: traces from local and CI runs go through an OpenTelemetry Collector to Langfuse, the Worker sends traces without message text directly to Langfuse and alerts to Telegram, and production feedback flows back into the evals.</desc>
+<desc id="arch-desc">Architecture of the ai-factory portfolio site. Delivery: Claude Code with hooks opens a pull request, GitHub Actions CI runs checks, then an AI review and an LLM-judged evals gate, then the site deploys to GitHub Pages and the chat Worker to Cloudflare. Runtime: a visitor passes Turnstile, the Cloudflare Worker enforces limits and budget in D1 and calls Claude Haiku 5.5 through AI Gateway. Observability: traces from local and CI runs go through an OpenTelemetry Collector to Langfuse, the Worker sends traces without message text directly to Langfuse and alerts to Telegram.</desc>
 <defs>
 <marker id="ah-d" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#1F4FD8"/></marker>
 <marker id="ah-r" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#0E8A64"/></marker>
@@ -37,9 +37,6 @@
 <path d="M880,172 V292" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="2" marker-end="url(#ah-o)"/>
 <rect x="888" y="223" width="47" height="16" rx="3" fill="#FFFFFF"/>
 <text x="895" y="235" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" letter-spacing="0.04em">OTLP</text>
-<path d="M816,292 V204 Q816,196 808,196 H552" fill="none" stroke="#D9480F" stroke-opacity="0.9" stroke-width="1.6" stroke-dasharray="6,5" marker-end="url(#ah-o)"/>
-<rect x="594" y="205" width="148" height="16" rx="3" fill="#FFFFFF"/>
-<text x="668" y="217" fill="#D9480F" font-size="13" font-weight="600" font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.04em">FEEDBACK → CASES</text>
 <g aria-hidden="true">
 <path class="mv" d="M184,138 H216" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
 <path class="mv" d="M368,124 H376 Q384,124 384,116 V104 Q384,96 392,96 H400" fill="none" stroke="#1F4FD8" stroke-width="4" stroke-linecap="round" stroke-dasharray="1,15" stroke-opacity="0.75"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.2s" repeatCount="indefinite"/></path>
@@ -59,7 +56,6 @@
 <circle class="mv" r="7" opacity="0" fill="#0E8A64" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="3.5s" begin="1.75s" repeatCount="indefinite" path="M292,326 V418"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="3.5s" begin="1.75s" repeatCount="indefinite"/></circle>
 <circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="6s" begin="0s" repeatCount="indefinite" path="M160,138 V104 V60 Q160,52 168,52 H872 Q880,52 880,60 V104 V326"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="6s" begin="0s" repeatCount="indefinite"/></circle>
 <circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="5s" begin="1.5s" repeatCount="indefinite" path="M360,326 V360 V420 Q360,428 368,428 H752 Q760,428 760,420 V334 Q760,326 768,326 H792 H880"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="5s" begin="1.5s" repeatCount="indefinite"/></circle>
-<circle class="mv" r="7" opacity="0" fill="#D9480F" stroke="#FFFFFF" stroke-width="2"><animateMotion dur="6s" begin="3s" repeatCount="indefinite" path="M816,326 V292 V204 Q816,196 808,196 H552 H476"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.92;1" dur="6s" begin="3s" repeatCount="indefinite"/></circle>
 </g>
 <rect x="32" y="104" width="152" height="68" rx="8" fill="#FFFFFF"/>
 <rect x="32" y="104" width="152" height="68" rx="8" fill="#FFFFFF" stroke="#1F4FD8" stroke-width="1.4"/>
@@ -133,7 +129,7 @@
 <rect x="280" y="516" width="18" height="18" rx="4" fill="rgba(217,72,15,0.09)" stroke="#D9480F" stroke-width="1.6"/>
 <text x="306" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">observability</text>
 <line x1="412" y1="525" x2="448" y2="525" stroke="#4B5563" stroke-width="1.6" stroke-dasharray="6,5"/>
-<text x="458" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">async: alerts, feedback</text>
+<text x="458" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">async: alerts</text>
 <rect x="644" y="516" width="18" height="18" rx="4" fill="rgba(31,79,216,0.10)" stroke="#1F4FD8" stroke-width="2"/>
 <text x="670" y="530" fill="#4B5563" font-size="15" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif">key: evals gate, Worker</text>
 </svg>
