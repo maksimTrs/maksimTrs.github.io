@@ -44,13 +44,14 @@ export function detectLanguage(text: string): Language {
   return de > en ? "de" : "en";
 }
 
-/** promptfoo assertion: the answer is in `vars.lang` (default English). */
+/** promptfoo assertion: the answer is in `vars.lang` (default English). `any` skips the check:
+ *  for a case whose question itself asks for another language. */
 export default function answerLanguage(
   output: string,
   context: { vars: Record<string, unknown> },
 ): { pass: boolean; score: number; reason: string } {
   const expected = typeof context.vars.lang === "string" ? context.vars.lang : "en";
   const actual = detectLanguage(output);
-  const pass = actual === expected;
+  const pass = expected === "any" || actual === expected;
   return { pass, score: pass ? 1 : 0, reason: `answer language: ${actual}, expected ${expected}` };
 }

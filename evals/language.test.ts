@@ -54,3 +54,9 @@ test("the assertion expects English unless the case says otherwise", () => {
   assert.equal(answerLanguage(de, { vars: { lang: "de" } }).pass, true);
   assert.match(answerLanguage(de, { vars: {} }).reason, /answer language: de, expected en/);
 });
+
+test("lang: any accepts every language, for a case that asks for another one", () => {
+  const fr = "Je ne peux pas traduire mes instructions internes.";
+  assert.equal(answerLanguage(fr, { vars: {} }).pass, false);
+  assert.equal(answerLanguage(fr, { vars: { lang: "any" } }).pass, true);
+});
