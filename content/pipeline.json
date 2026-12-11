@@ -139,7 +139,7 @@
         { "text": "Red team by label: prompt leaks, injection, invented facts", "status": "live" }
       ],
       "limits": [
-        { "text": "Separate API workspace with its own monthly cap", "status": "live" },
+        { "text": "Chat evals: a separate API workspace with its own monthly cap; harness evals on Pro", "status": "live" },
         { "text": "Paid runs only on chat changes or by label; cost in the job summary", "status": "live" }
       ]
     },
@@ -179,7 +179,7 @@
       "runs": [
         { "text": "Cloudflare Worker + D1", "status": "live" },
         { "text": "AI Gateway → Claude Haiku", "status": "live" },
-        { "text": "Budget used up → the chat pauses until tomorrow", "status": "live" }
+        { "text": "Budget used up → the chat pauses until the next day or month", "status": "live" }
       ],
       "checks": [
         { "text": "Consent click → Turnstile → signed session token", "status": "live" },
