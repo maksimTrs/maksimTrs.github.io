@@ -300,6 +300,16 @@ const SUGGESTED = [
         start.disabled = false;
         return;
       }
+      if (res.status === 429) {
+        // Too many new sessions from this address within the hour.
+        const seconds = Math.max(
+          1,
+          Number(res.headers.get("retry-after")) || 60,
+        );
+        status.textContent = `Too many new chats from your network. ${availableIn(seconds)}.`;
+        start.disabled = false;
+        return;
+      }
       if (!res.ok) throw new Error(`session refused: ${String(res.status)}`);
       const issued = (await res.json()) as { token: string; expiresAt: string };
       session = {
