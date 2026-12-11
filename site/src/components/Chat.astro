@@ -230,9 +230,21 @@ const SUGGESTED = [
 
   const phone = matchMedia("(max-width: 640px)");
 
+  // Chrome on Android shrinks only the visual viewport for the keyboard, 100dvh stays the
+  // whole screen: the full-screen chat follows the visual viewport, so the field stays above it.
+  const visual = window.visualViewport;
+  function fitVisualViewport() {
+    if (!visual || !("fullscreen" in chat.dataset)) return;
+    chat.style.setProperty("--visual-top", `${String(visual.offsetTop)}px`);
+    chat.style.setProperty("--visual-height", `${String(visual.height)}px`);
+  }
+  visual?.addEventListener("resize", fitVisualViewport);
+  visual?.addEventListener("scroll", fitVisualViewport);
+
   function open() {
     if (phone.matches) chat.dataset.fullscreen = "";
     else chat.dataset.expanded = "";
+    fitVisualViewport();
     back.hidden = false;
     if (session && !session.open) {
       session.open = true;
@@ -559,12 +571,13 @@ const SUGGESTED = [
     contain-intrinsic-size: 0 520px;
   }
 
-  /* Phone: full screen while asking; the keyboard shrinks the dynamic viewport, not the log. */
+  /* Phone: full screen while asking, sized to the visual viewport (set in the script) so the
+     keyboard covers neither the field nor the log. */
   .chat[data-fullscreen] {
     position: fixed;
-    inset: 0;
+    inset: var(--visual-top, 0) 0 auto;
     z-index: 10;
-    height: 100dvh;
+    height: var(--visual-height, 100dvh);
     border: 0;
   }
 

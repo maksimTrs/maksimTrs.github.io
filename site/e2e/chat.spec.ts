@@ -289,6 +289,26 @@ test("phone: the chat fills the screen while asking", async ({
   expect((await chat(page).boundingBox())?.y).toBeGreaterThan(0);
 });
 
+test("phone: the keyboard covers neither the field nor the log", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "only the phone layout goes full screen");
+  await stubChatBackend(page);
+  await startChat(page);
+  // Chrome on Android: the keyboard shrinks the visual viewport, not the layout one.
+  await page.evaluate(() => {
+    const visual = window.visualViewport;
+    if (!visual) throw new Error("no visualViewport");
+    Object.defineProperty(visual, "height", { value: 400 });
+    Object.defineProperty(visual, "offsetTop", { value: 50 });
+    visual.dispatchEvent(new Event("resize"));
+  });
+  expect(await chat(page).boundingBox()).toMatchObject({ y: 50, height: 400 });
+  const field = await input(page).boundingBox();
+  expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(450);
+});
+
 test.describe("after a reload", () => {
   test("keeps the session, the conversation and the layout", async ({
     page,
