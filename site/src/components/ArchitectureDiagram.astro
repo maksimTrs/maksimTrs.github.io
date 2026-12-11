@@ -34,12 +34,15 @@ const LINKS: Record<string, { d: string; at?: [number, number] }> = {
   "actions>pages": { d: "M425 300 V138", at: [432, 250] },
   "worker>gateway": { d: "M757 252 V266" },
   "worker>d1": { d: "M638 252 V354" },
-  "gateway>anthropic": { d: "M864 303 H928", at: [870, 295] },
+  "gateway>anthropic": { d: "M864 303 H928", at: [882, 295] },
   "worker>telegram": { d: "M864 80 H928", at: [867, 72] },
-  "worker>observability": { d: "M864 130 H900 V470 H928", at: [870, 425] },
+  // x 876, not further right: the Haiku label sits between this line and Anthropic.
+  "worker>observability": { d: "M864 130 H876 V470 H928", at: [880, 425] },
   "dev>observability": { d: "M120 550 V620 H1033 V552", at: [430, 614] },
-  // Below D1, then up between the Worker's trace line and Observability to Anthropic.
-  "actions>anthropic": { d: "M544 505 H915 V362", at: [566, 499] },
+  // Below D1, then up between the Worker's trace line and Observability into Anthropic's side.
+  "actions>anthropic": { d: "M544 505 H915 V340 H928", at: [566, 499] },
+  // Between the two frames, into the Worker's left side under the visitor's line.
+  "actions>worker": { d: "M544 325 H598 V220 H624", at: [550, 319] },
   "actions>observability": { d: "M544 530 H928", at: [566, 524] },
 };
 
@@ -81,8 +84,8 @@ const steps = flows.map((f) => ({
   <div class="head">
     <h3>Architecture</h3>
     <p>
-      Where each part runs and what it talks to. Blue = paid AI calls, dashed
-      line = traces.
+      Where each part runs and what it talks to. Blue = paid AI calls
+      <span class="desk-only">, dashed line = traces</span>.
     </p>
   </div>
   <figure>
@@ -267,6 +270,11 @@ const steps = flows.map((f) => ({
     fill: var(--color-text-secondary);
   }
 
+  /* The chains have no dashed lines: their legend leaves that part out. */
+  .desk-only {
+    display: none;
+  }
+
   .chains {
     display: flex;
     flex-direction: column;
@@ -302,6 +310,10 @@ const steps = flows.map((f) => ({
 
     .chains {
       display: none;
+    }
+
+    .desk-only {
+      display: inline;
     }
   }
 </style>

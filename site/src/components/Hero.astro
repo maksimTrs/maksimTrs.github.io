@@ -58,8 +58,9 @@ const roleParts = title.split("|").map((part) => part.trim());
       <!-- The delivery chain in brief; the whole strip leads to the full graph. -->
       <a class="mini" href="#project">
         <span class="mini-caption">
-          Every change to this site: written by an AI agent, checked by hooks,
-          CI and AI, then shipped.
+          Every change to this site: written by an AI agent, checked by hooks
+          and CI, <span class="ai-word">by AI where it matters</span>, then
+          shipped.
         </span>
         <ol class="mini-steps">
           {stages.map((n) => (
@@ -76,9 +77,6 @@ const roleParts = title.split("|").map((part) => part.trim());
             </li>
           ))}
         </ol>
-        <span class="mini-legend">
-          <span class="dot" aria-hidden="true"></span> AI check
-        </span>
       </a>
     </div>
     <dl class="metrics">
@@ -184,7 +182,7 @@ const roleParts = title.split("|").map((part) => part.trim());
     outline-offset: 4px;
   }
 
-  /* Caption, pills and legend between two hairlines: one link to the full graph. */
+  /* Caption and pills between two hairlines: one link to the full graph. */
   .mini {
     align-self: stretch;
     display: flex;
@@ -234,19 +232,9 @@ const roleParts = title.split("|").map((part) => part.trim());
     font: 13px var(--font-mono);
   }
 
-  .mini-legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font: 12px var(--font-mono);
+  /* The blue words name the blue pills: the caption is the legend. */
+  .ai-word {
     color: var(--color-accent);
-  }
-
-  .mini-legend .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-accent);
   }
 
   .mini li {

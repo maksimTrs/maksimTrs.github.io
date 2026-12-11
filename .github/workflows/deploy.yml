@@ -18,6 +18,9 @@ concurrency:
 jobs:
   build:
     name: build
+    # A manual run from another branch is skipped here, not refused later by the environment
+    # (github-pages and production admit only main): the rule is visible in the repo too.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -62,6 +65,7 @@ jobs:
   # Environment `production` admits only main and holds the Cloudflare token (Workers + D1).
   worker:
     name: worker
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -80,8 +80,8 @@
       "ai": false,
       "status": "live",
       "items": [
-        { "text": "Budget reserve, sessions", "status": "live" },
-        { "text": "Chats + IP hashes, 30-day TTL", "status": "live" },
+        { "text": "Budget reserve, rate limits", "status": "live" },
+        { "text": "Chats, 30-day TTL", "status": "live" },
         { "text": "Alert dedup, kill switch", "status": "live" }
       ]
     },
@@ -126,6 +126,7 @@
     { "from": "visitor", "to": "worker", "label": "POST /api/chat" },
     { "from": "dev", "to": "actions", "label": "push" },
     { "from": "actions", "to": "pages", "label": "deploy" },
+    { "from": "actions", "to": "worker", "label": "deploy" },
     { "from": "worker", "to": "gateway", "label": "" },
     { "from": "worker", "to": "d1", "label": "" },
     { "from": "gateway", "to": "anthropic", "label": "Haiku" },
@@ -146,10 +147,10 @@
       "steps": [
         { "box": "visitor" },
         { "box": "worker", "arrow": "POST /api/chat + Turnstile token" },
-        { "box": "d1", "arrow": "counters and sessions" },
-        { "box": "gateway", "arrow": "model call" },
+        { "box": "d1", "arrow": "budget and rate limits" },
+        { "box": "gateway", "arrow": "Worker: model call" },
         { "box": "anthropic", "arrow": "Claude Haiku" },
-        { "box": "observability", "arrow": "prod traces" },
+        { "box": "observability", "arrow": "Worker: prod traces" },
         { "box": "telegram", "arrow": "Worker: anomalies → owner" }
       ]
     },
@@ -158,7 +159,7 @@
       "steps": [
         { "box": "dev" },
         { "box": "actions", "arrow": "push" },
-        { "box": "pages", "arrow": "deploy after green CI" }
+        { "box": "pages", "arrow": "deploy after green CI (Worker too)" }
       ]
     }
   ]
