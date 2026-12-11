@@ -8,9 +8,7 @@
 the CV, and the AI-engineering harness that builds, tests and watches it.
 
 
-
-https://github.com/user-attachments/assets/d5608520-742d-4d20-a041-25d2b05ed36a
-
+https://github.com/user-attachments/assets/f4c81776-88ef-4a65-93d4-093148a6a31d
 
 
 ![Architecture: delivery, runtime and observability of the site](docs/assets/architecture.svg)
