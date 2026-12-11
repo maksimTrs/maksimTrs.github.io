@@ -71,13 +71,23 @@ export async function stubChatBackend(
             expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
           },
         })
-      : route.fulfill({
-          status: sessionStatus,
-          // 503 is the kill switch (`chat_enabled = off`), as the Worker answers it.
-          json: {
-            error: sessionStatus === 503 ? "unavailable" : "challenge failed",
-          },
-        });
+      : sessionStatus === 429
+        ? route.fulfill({
+            status: 429,
+            // Too many new sessions from one address, as the Worker answers it.
+            headers: {
+              "retry-after": "1500",
+              "access-control-expose-headers": "retry-after",
+            },
+            json: { error: "rate_limited", scope: "visitor" },
+          })
+        : route.fulfill({
+            status: sessionStatus,
+            // 503 is the kill switch (`chat_enabled = off`), as the Worker answers it.
+            json: {
+              error: sessionStatus === 503 ? "unavailable" : "challenge failed",
+            },
+          });
   });
   await page.route(CHAT, (route) => {
     const request = route.request();

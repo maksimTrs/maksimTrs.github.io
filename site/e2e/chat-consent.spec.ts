@@ -61,6 +61,17 @@ test("a switched-off chat says 'temporarily unavailable' at Start chat", async (
   );
 });
 
+test("too many new chats from one address say when to come back", async ({
+  page,
+}) => {
+  await stubChatBackend(page, { sessionStatus: 429 });
+  await page.goto("/?chat=1");
+  await chat(page).getByRole("button", { name: "Start chat" }).click();
+  await expect(chat(page).getByRole("status")).toHaveText(
+    /too many new chats.*available again in 25 min/i,
+  );
+});
+
 test("loads nothing from Turnstile before Start chat", async ({ page }) => {
   const seen = await stubChatBackend(page);
   await page.goto("/");
