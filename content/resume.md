@@ -22,7 +22,7 @@ metrics:
 
 **Senior Quality Engineer | AI-Driven QA | Kotlin Test Automation**
 
-[linkedin.com/in/maksim-trsv](https://www.linkedin.com/in/maksim-trsv/) | [github.com/maksimTrs](https://github.com/maksimTrs) | Yerevan, Armenia
+[maksimtrsv1@gmail.com](mailto:maksimtrsv1@gmail.com) | [linkedin.com/in/maksim-trsv](https://www.linkedin.com/in/maksim-trsv/) | [github.com/maksimTrs](https://github.com/maksimTrs) | Yerevan, Armenia
 
 ---
 

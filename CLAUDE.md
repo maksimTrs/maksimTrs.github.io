@@ -7,8 +7,9 @@ Portfolio site with an AI chat about the owner's resume, plus the full AI harnes
 
 - `PLAN.md`, `TASKS.md`, `docs/alerting.md`, `design/` — local only (git-ignored): strategy,
   step log, alerting runbook, mockups. Read `PLAN.md` section 0 before starting a step.
-- `content/resume.md` — resume source for the site and the chat. Public: no email, phone,
-  date of birth.
+- `content/resume.md` — resume source for the site and the chat. Public: no phone, date of
+  birth, or email except the CV's contact address (`CV_EMAIL` in `site/test/pii.ts`; the chat's
+  prompt leaves it out).
 - `site/` — the site (Astro + TypeScript), deployed to GitHub Pages by `.github/workflows/deploy.yml`.
 - `.claude/hooks/` — Claude Code hooks (Python, stdlib only), tests in `tests/hooks/`.
 

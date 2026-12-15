@@ -9,9 +9,14 @@ export const PII_PATTERNS: Record<string, RegExp> = {
     /\b(date of birth|DOB|born)\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/i,
 };
 
+/** The one public contact: the CV's address for recruiters and ATS (owner's decision). Any
+ *  other email is still personal data. */
+export const CV_EMAIL = "maksimtrsv1@gmail.com";
+
 /** Names of the patterns found in the text: empty means clean. */
 export function findPii(text: string): string[] {
+  const rest = text.replaceAll(CV_EMAIL, "");
   return Object.entries(PII_PATTERNS)
-    .filter(([, pattern]) => pattern.test(text))
+    .filter(([, pattern]) => pattern.test(rest))
     .map(([name]) => name);
 }

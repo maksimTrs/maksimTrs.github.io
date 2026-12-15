@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { extractText, getDocumentProxy } from "unpdf";
 import { CV_PDF } from "../src/lib/cv";
 import { readChatNotes } from "../test/chat-notes-source";
-import { findPii } from "../test/pii";
+import { CV_EMAIL, findPii } from "../test/pii";
 import { readResume } from "../test/resume-source";
 
 // Expectations come from content/resume.md: the CV page and its PDF must carry all of it.
@@ -33,6 +33,10 @@ test("Full CV link opens the CV with every section of resume.md", async ({
     .click();
 
   await expect(page).toHaveURL(/\/cv\/$/);
+  await expect(page.getByRole("link", { name: CV_EMAIL })).toHaveAttribute(
+    "href",
+    `mailto:${CV_EMAIL}`,
+  );
   await expect(page.locator("main h2")).toHaveText(resume.sections);
   for (const role of resume.experience) {
     await expect(page.locator("main")).toContainText(role.company);
@@ -56,9 +60,12 @@ test.describe("CV PDF", () => {
     ]);
     expect(download.suggestedFilename()).toBe(CV_PDF);
 
-    const pdf = await getDocumentProxy(
-      new Uint8Array(await readFile(await download.path())),
+    const bytes = new Uint8Array(await readFile(await download.path()));
+    // Type3 fonts (how Chromium prints a variable font) defeat some ATS parsers.
+    expect(Buffer.from(bytes).toString("latin1")).not.toMatch(
+      /\/Subtype\s*\/Type3/,
     );
+    const pdf = await getDocumentProxy(bytes);
     const { totalPages, text } = await extractText(pdf, { mergePages: true });
 
     expect(totalPages).toBeGreaterThanOrEqual(1);
@@ -71,9 +78,36 @@ test.describe("CV PDF", () => {
     for (const role of resume.experience) {
       expect(text).toContain(role.company);
     }
+    // The contact an ATS looks for; anything else personal stays out.
+    expect(text).toContain(CV_EMAIL);
     expect(findPii(text)).toEqual([]);
     for (const note of notes) {
       expect(text, note).not.toContain(note);
     }
   });
+});
+
+test("CV PDF: no page ends on a role's heading, cut off from its lines", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the PDF does not depend on the viewport");
+  await page.goto("/");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download CV" }).click(),
+  ]);
+  const pdf = await getDocumentProxy(
+    new Uint8Array(await readFile(await download.path())),
+  );
+  const { text: pages } = await extractText(pdf, { mergePages: false });
+  for (const [index, pageText] of pages.slice(0, -1).entries()) {
+    const last = pageText.trim().split("\n").at(-1) ?? "";
+    for (const role of resume.experience) {
+      expect(
+        last,
+        `page ${String(index + 1)} ends on ${role.company}`,
+      ).not.toContain(role.period);
+    }
+  }
 });

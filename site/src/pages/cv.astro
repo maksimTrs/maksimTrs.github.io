@@ -1,4 +1,10 @@
 ---
+// Static Inter, not the site's variable one: Chromium prints a variable font as Type3, which
+// some ATS parsers cannot read (cv.spec.ts checks the PDF).
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/400-italic.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
 import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import { CV_PDF } from "../lib/cv";
@@ -27,6 +33,10 @@ const { Content } = await render(entry);
 </Base>
 
 <style>
+  :global(body) {
+    --font-body: "Inter", system-ui, sans-serif;
+  }
+
   .toolbar {
     max-width: 820px;
     margin: 0 auto;
@@ -140,7 +150,7 @@ const { Content } = await render(entry);
       max-width: none;
       padding: 0;
       font-size: 9.5pt;
-      line-height: 1.4;
+      line-height: 1.36;
     }
 
     /* Wide tracking splits words into letters for PDF text extractors (ATS): keep it light. */
@@ -154,7 +164,7 @@ const { Content } = await render(entry);
     }
 
     .cv :global(h2) {
-      margin-top: 12pt;
+      margin-top: 10pt;
       padding-top: 5pt;
       font-size: 10pt;
       letter-spacing: 0.06em;
@@ -164,6 +174,11 @@ const { Content } = await render(entry);
     .cv :global(h3) {
       margin-top: 7pt;
       font-size: 10pt;
+      break-after: avoid;
+    }
+
+    /* The meta lines under a role's title stay with the role's first line. */
+    .cv :global(h3 + p) {
       break-after: avoid;
     }
 
