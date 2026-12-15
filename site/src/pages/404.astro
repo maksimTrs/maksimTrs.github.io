@@ -30,9 +30,17 @@ const resume = await loadResume();
 </Base>
 
 <style>
+  /* A short page: it fills the screen, so the footer sits at the bottom, not mid-way. */
+  :global(body) {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
   .not-found {
+    flex: 1;
+    width: 100%;
     max-width: 760px;
-    min-height: 60vh;
     margin: 0 auto;
     padding: 96px var(--page-gutter) 64px;
     font-size: 15px;

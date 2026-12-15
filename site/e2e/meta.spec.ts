@@ -45,6 +45,11 @@ test("a mistyped address gets the site's 404 page with a way back", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     /page not found/i,
   );
+  // A short page: the footer sits at the bottom of the screen, not mid-way.
+  const footer = await page.locator("footer").boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  expect(Math.round((footer?.y ?? 0) + (footer?.height ?? 0))).toBe(height);
+
   await page.getByRole("link", { name: /back to the site/i }).click();
   await expect(page).toHaveURL(/\/$/);
 });
