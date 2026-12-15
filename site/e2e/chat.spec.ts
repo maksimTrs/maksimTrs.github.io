@@ -272,6 +272,38 @@ test("desktop: the chat widens over the profile and goes back", async ({
   await expect(lead).toBeHidden();
 });
 
+test("desktop: widening and narrowing glide as view transitions", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the phone switches to full screen at once");
+  // The project runs with reduced motion, which switches instantly: this test opts back in.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    (window as unknown as { transitions: number }).transitions = 0;
+    document.startViewTransition = (update) => {
+      (window as unknown as { transitions: number }).transitions += 1;
+      return start(update);
+    };
+  });
+  const transitions = () =>
+    page.evaluate(
+      () => (window as unknown as { transitions: number }).transitions,
+    );
+  await stubChatBackend(page);
+  await startChat(page);
+  const lead = page.locator(".lead");
+  await expect(lead).toBeHidden();
+  expect(await transitions()).toBe(1);
+
+  await chat(page)
+    .getByRole("button", { name: /back to profile/i })
+    .click();
+  await expect(lead).toBeVisible();
+  expect(await transitions()).toBe(2);
+});
+
 test("phone: the chat fills the screen while asking", async ({
   page,
   isMobile,

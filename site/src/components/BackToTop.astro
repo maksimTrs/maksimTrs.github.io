@@ -1,0 +1,101 @@
+<!-- "Back to top": shown once the first screen is scrolled away. A plain #top link: the
+     browser scrolls to the top of the document, smoothly by global.css. -->
+<div
+  class="back-to-top-sentinel"
+  data-back-to-top-sentinel
+  aria-hidden="true"
+></div>
+<a class="back-to-top" href="#top" aria-label="Back to top" data-back-to-top>
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M6 10.5v-8M2.5 6 6 2.5 9.5 6" />
+  </svg>
+</a>
+
+<script>
+  const sentinel = document.querySelector("[data-back-to-top-sentinel]");
+  const button = document.querySelector<HTMLElement>("[data-back-to-top]");
+  if (sentinel && button) {
+    new IntersectionObserver(([entry]) => {
+      button.toggleAttribute("data-shown", !entry?.isIntersecting);
+    }).observe(sentinel);
+  }
+</script>
+
+<style>
+  /* The first screen: while any of it is in view, the button stays hidden. */
+  .back-to-top-sentinel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 100svh;
+    pointer-events: none;
+  }
+
+  /* Under the full-screen phone chat (z-index 10): it never covers the chat's field. */
+  .back-to-top {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 5;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--color-text);
+    background: var(--color-bg);
+    color: var(--color-accent);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition:
+      opacity 0.2s,
+      transform 0.2s,
+      visibility 0.2s;
+  }
+
+  .back-to-top[data-shown] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .back-to-top svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  .back-to-top:hover,
+  .back-to-top:focus-visible {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: #ffffff;
+  }
+
+  .back-to-top:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 641px) {
+    .back-to-top {
+      right: 32px;
+      bottom: 32px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .back-to-top {
+      transition: none;
+    }
+  }
+
+  @media print {
+    .back-to-top {
+      display: none;
+    }
+  }
+</style>

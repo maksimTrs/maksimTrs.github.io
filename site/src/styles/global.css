@@ -19,6 +19,13 @@
   box-sizing: border-box;
 }
 
+/* Menu anchors and "Back to top" glide instead of jumping; reduced motion keeps the jump. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-bg);

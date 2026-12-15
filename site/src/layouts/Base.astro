@@ -5,6 +5,7 @@ import "@fontsource/montserrat/500.css";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/global.css";
+import BackToTop from "../components/BackToTop.astro";
 // Above-the-fold faces: fetched with the HTML instead of after the CSS, so the masthead
 // does not reflow when they swap in (Lighthouse CLS).
 import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -40,5 +41,6 @@ const { title, description } = Astro.props;
   </head>
   <body>
     <slot />
+    <BackToTop />
   </body>
 </html>

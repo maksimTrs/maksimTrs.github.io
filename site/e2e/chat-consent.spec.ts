@@ -45,6 +45,10 @@ test("reports a refused session and lets the visitor retry", async ({
   await page.goto("/?chat=1");
   await chat(page).getByRole("button", { name: "Start chat" }).click();
   await expect(chat(page).getByRole("status")).toHaveText(/couldn.t start/i);
+  await expect(chat(page).getByRole("status")).toHaveAttribute(
+    "data-tone",
+    "error",
+  );
   await expect(
     chat(page).getByRole("button", { name: "Start chat" }),
   ).toBeEnabled();
@@ -59,6 +63,11 @@ test("a switched-off chat says 'temporarily unavailable' at Start chat", async (
   await expect(chat(page).getByRole("status")).toContainText(
     "temporarily unavailable",
   );
+  // Marked as a problem, not the grey footnote it once was.
+  await expect(chat(page).getByRole("status")).toHaveAttribute(
+    "data-tone",
+    "error",
+  );
 });
 
 test("too many new chats from one address say when to come back", async ({
@@ -69,6 +78,10 @@ test("too many new chats from one address say when to come back", async ({
   await chat(page).getByRole("button", { name: "Start chat" }).click();
   await expect(chat(page).getByRole("status")).toHaveText(
     /too many new chats.*available again in 25 min/i,
+  );
+  await expect(chat(page).getByRole("status")).toHaveAttribute(
+    "data-tone",
+    "warn",
   );
 });
 
