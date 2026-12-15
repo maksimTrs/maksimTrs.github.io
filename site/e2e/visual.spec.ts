@@ -18,6 +18,12 @@ test.skip(
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
+  // An element screenshot is stitched from viewport frames, so the fixed "Back to top" would
+  // land mid-section. Hidden through CSSOM: the CSP blocks the <style> that stylePath injects.
+  // back-to-top.spec.ts checks the button itself.
+  await page
+    .locator("[data-back-to-top]")
+    .evaluate((el) => (el.style.display = "none"));
 }
 
 test("home page", async ({ page }) => {
@@ -119,4 +125,14 @@ test.describe("chat states", () => {
       await expect(chat(page)).toHaveScreenshot(`chat-${name}.webp`);
     });
   }
+
+  test("07 unavailable at start", async ({ page }) => {
+    await stubChatBackend(page, { sessionStatus: 503 });
+    await open(page, "/?chat=1");
+    await chat(page).getByRole("button", { name: "Start chat" }).click();
+    await chat(page).getByText("temporarily unavailable").waitFor();
+    await expect(chat(page)).toHaveScreenshot(
+      "chat-07-unavailable-at-start.webp",
+    );
+  });
 });

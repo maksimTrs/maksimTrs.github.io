@@ -241,11 +241,40 @@ const SUGGESTED = [
   visual?.addEventListener("resize", fitVisualViewport);
   visual?.addEventListener("scroll", fitVisualViewport);
 
-  function open() {
-    if (phone.matches) chat.dataset.fullscreen = "";
-    else chat.dataset.expanded = "";
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+  /** Widening and narrowing on a desktop glide as one view transition; instant without the
+   *  API, with reduced motion, on a reload and on a phone (the keyboard is opening there). */
+  function morph(update: () => void, animate: boolean, narrow = false) {
+    if (
+      !animate ||
+      phone.matches ||
+      calm.matches ||
+      !("startViewTransition" in document)
+    ) {
+      update();
+      return;
+    }
+    const root = document.documentElement;
+    root.dataset.morph = narrow ? "narrow" : "widen";
+    void document
+      .startViewTransition(update)
+      .finished.finally(() => delete root.dataset.morph);
+  }
+
+  // Set at once, while a transition applies the layout a frame later: Start chat opens the
+  // chat and then focuses the field, whose second open() would cut the first glide short.
+  let opened = false;
+
+  function open(animate = true) {
+    if (opened) return;
+    opened = true;
+    morph(() => {
+      if (phone.matches) chat.dataset.fullscreen = "";
+      else chat.dataset.expanded = "";
+      back.hidden = false;
+    }, animate);
     fitVisualViewport();
-    back.hidden = false;
     if (session && !session.open) {
       session.open = true;
       persist();
@@ -253,9 +282,16 @@ const SUGGESTED = [
   }
 
   function close() {
-    delete chat.dataset.expanded;
-    delete chat.dataset.fullscreen;
-    back.hidden = true;
+    opened = false;
+    morph(
+      () => {
+        delete chat.dataset.expanded;
+        delete chat.dataset.fullscreen;
+        back.hidden = true;
+      },
+      "expanded" in chat.dataset,
+      true,
+    );
     if (session?.open) {
       session.open = false;
       persist();
@@ -263,7 +299,7 @@ const SUGGESTED = [
   }
 
   back.addEventListener("click", close);
-  input.addEventListener("focus", open);
+  input.addEventListener("focus", () => open());
 
   // --- Consent → session -------------------------------------------------------------------
 
@@ -274,7 +310,16 @@ const SUGGESTED = [
     deleteButton.hidden = false;
   }
 
-  function showGate(message = "") {
+  type Tone = "error" | "warn";
+
+  /** The line under Start chat; a tone marks a problem the visitor has to see. */
+  function setStatus(text: string, tone?: Tone) {
+    status.textContent = text;
+    if (tone) status.dataset.tone = tone;
+    else delete status.dataset.tone;
+  }
+
+  function showGate(message = "", tone?: Tone) {
     session = null;
     persist();
     log.replaceChildren();
@@ -283,20 +328,20 @@ const SUGGESTED = [
     deleteButton.hidden = true;
     gate.hidden = false;
     start.disabled = false;
-    status.textContent = message;
+    setStatus(message, tone);
     unlock();
     close();
   }
 
   start.addEventListener("click", async () => {
     start.disabled = true;
-    status.textContent = "Checking that you’re human…";
+    setStatus("Checking that you’re human…");
     try {
       const turnstileToken = await solveChallenge();
       const res = await api("/api/session", { turnstileToken });
       if (res.status === 503) {
         // Switched off or misconfigured (state 06): "try again" would not help now.
-        status.textContent = UNAVAILABLE.message;
+        setStatus(UNAVAILABLE.message, "error");
         start.disabled = false;
         return;
       }
@@ -306,7 +351,10 @@ const SUGGESTED = [
           1,
           Number(res.headers.get("retry-after")) || 60,
         );
-        status.textContent = `Too many new chats from your network. ${availableIn(seconds)}.`;
+        setStatus(
+          `Too many new chats from your network. ${availableIn(seconds)}.`,
+          "warn",
+        );
         start.disabled = false;
         return;
       }
@@ -319,13 +367,13 @@ const SUGGESTED = [
         log: [],
       };
       persist();
-      status.textContent = "";
+      setStatus("");
       showConversation();
       open();
       input.focus();
     } catch (error) {
       console.warn("chat: could not start a session", error);
-      status.textContent = "Couldn’t start the chat. Please try again.";
+      setStatus("Couldn’t start the chat. Please try again.", "error");
       start.disabled = false;
     }
   });
@@ -414,7 +462,7 @@ const SUGGESTED = [
 
   function refuse(refusal: Refusal) {
     if (refusal.kind === "session") {
-      showGate(refusal.message);
+      showGate(refusal.message, "warn");
       return;
     }
     bubble(refusal.kind, refusal.message);
@@ -522,6 +570,7 @@ const SUGGESTED = [
       } else if (res.status === 401) {
         showGate(
           "Your session had ended, so it couldn’t be deleted here. It will be removed automatically after 30 days.",
+          "warn",
         );
       } else {
         throw new Error(`delete refused: ${String(res.status)}`);
@@ -548,7 +597,7 @@ const SUGGESTED = [
       }
       session = saved;
       showConversation();
-      if (saved.open) open();
+      if (saved.open) open(false);
       conversation.scrollTop = conversation.scrollHeight;
     }
   }
@@ -564,7 +613,37 @@ const SUGGESTED = [
     background: var(--color-bg);
     display: flex;
     flex-direction: column;
-    transition: flex-basis 0.4s ease;
+    view-transition-name: chat;
+  }
+
+  /* The widen/narrow glide (morph in the script): only the box moves and resizes, showing the
+     wider of its two snapshots unscaled and clipped to it (the new one as it widens, the old
+     one as it narrows), so text never stretches and nothing shows through. The rest of the
+     page, the profile column too, switches at once underneath. */
+  :global(::view-transition-group(chat)) {
+    overflow: clip;
+    /* The narrow chat is taller: its snapshot covers only part of the box. */
+    background: var(--color-bg);
+    outline: 1px solid var(--color-text); /* the box's edge while its snapshot is clipped */
+    outline-offset: -1px;
+    animation-duration: 0.35s;
+    animation-timing-function: ease;
+  }
+
+  :global(::view-transition-old(root)),
+  :global(::view-transition-old(chat)),
+  :global(html[data-morph="narrow"]::view-transition-new(chat)) {
+    display: none;
+  }
+
+  :global(::view-transition-new(root)),
+  :global(::view-transition-new(chat)),
+  :global(html[data-morph="narrow"]::view-transition-old(chat)) {
+    display: block;
+    height: 100%;
+    animation: none;
+    object-fit: none;
+    object-position: left top;
   }
 
   /* Desktop: the chat takes the whole hero; Hero.astro hides the profile column. */
@@ -589,12 +668,6 @@ const SUGGESTED = [
     z-index: 10;
     height: var(--visual-height, 100dvh);
     border: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .chat {
-      transition: none;
-    }
   }
 
   .chat-head {
@@ -710,6 +783,43 @@ const SUGGESTED = [
 
   .status:empty {
     display: none;
+  }
+
+  /* A problem, not a footnote: tinted, bordered and marked, in the log's refusal colours. */
+  .status[data-tone] {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-left: 2px solid var(--tone);
+    background: var(--tone-bg);
+    color: var(--tone);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Drawn, not an emoji: emoji fonts differ by platform and break the screenshot baselines. */
+  .status[data-tone]::before {
+    content: "!";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--tone);
+    color: #ffffff;
+    font: 700 13px/20px var(--font-body);
+    text-align: center;
+  }
+
+  .status[data-tone="error"] {
+    --tone: #b42318;
+    --tone-bg: #fef3f2;
+  }
+
+  .status[data-tone="warn"] {
+    --tone: #93370d;
+    --tone-bg: #fffaeb;
   }
 
   /* The log scrolls inside the chat: its length never stretches the chat or the profile beside
