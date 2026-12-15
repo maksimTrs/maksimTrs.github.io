@@ -63,6 +63,11 @@ test("privacy notice", async ({ page }) => {
   await expect(page).toHaveScreenshot("privacy.webp", { fullPage: true });
 });
 
+test("404 page", async ({ page }) => {
+  await open(page, "/no-such-page");
+  await expect(page).toHaveScreenshot("not-found.webp", { fullPage: true });
+});
+
 // The chat states of design/mockups/ChatStates, against a stubbed Worker (e2e/chat-stub.ts).
 test.describe("chat states", () => {
   test("01 consent", async ({ page }) => {

@@ -47,6 +47,12 @@ const items = (label: string, list: Item[]) =>
 
 /** Rules, then the CV, the owner's notes for the chat and each stage of the pipeline graph as
  *  a few plain lines; `planned` stays marked. Identical for every request, so it is cached. */
+/** The CV without its email link: the address is for recruiters reading the CV; the chat keeps
+ *  sending visitors to LinkedIn (evals/cases.yaml: contact details are not given out). Here, not
+ *  in prompt.ts, so the evals build the very same prompt. */
+export const withoutEmail = (cv: string) =>
+  cv.replace(/\[[^\]]*\]\(mailto:[^)]*\)\s*\|\s*/g, "");
+
 export function buildSystemPrompt(
   resume: string,
   notes: string,
@@ -69,7 +75,7 @@ export function buildSystemPrompt(
   return `${RULES}
 
 <cv>
-${resume.trim()}
+${withoutEmail(resume).trim()}
 </cv>
 
 <notes>

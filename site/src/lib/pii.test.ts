@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findPii } from "../../test/pii";
+import { CV_EMAIL, findPii } from "../../test/pii";
 
 describe("findPii", () => {
   it.each([
@@ -12,6 +12,13 @@ describe("findPii", () => {
     expect(findPii(text)).toContain(name);
   });
 
+  it("lets the CV's public address through, and only it", () => {
+    expect(findPii(`write to ${CV_EMAIL}`)).toEqual([]);
+    expect(findPii(`write to ${CV_EMAIL} or jane@example.com`)).toEqual([
+      "email",
+    ]);
+  });
+
   it("leaves resume periods and metrics alone", () => {
     expect(
       findPii("07/2024 – present, 06/2015 – 12/2017, ~10–40%, 10+ years"),
@@ -20,7 +27,7 @@ describe("findPii", () => {
 });
 
 describe("content/resume.md", () => {
-  it("has no email, phone or date of birth", () => {
+  it("has no email but the CV's, no phone or date of birth", () => {
     const source = readFileSync(
       new URL("../../../content/resume.md", import.meta.url),
       "utf8",

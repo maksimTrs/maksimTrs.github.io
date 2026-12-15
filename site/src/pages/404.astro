@@ -1,0 +1,58 @@
+---
+// GitHub Pages serves dist/404.html for any address it does not know.
+import Base from "../layouts/Base.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { loadResume } from "../lib/content";
+
+const resume = await loadResume();
+---
+
+<Base
+  title={`Page not found — ${resume.name}`}
+  description="This page does not exist on the site."
+>
+  <main class="not-found">
+    <h1>Page not found</h1>
+    <p>
+      There is no page at this address. It may have moved, or the link has a
+      typo.
+    </p>
+    <p class="links">
+      <a href="/">← Back to the site</a>
+      <a href="/cv/">Full CV</a>
+    </p>
+  </main>
+  <SiteFooter
+    name={resume.name}
+    location={resume.location}
+    links={resume.links}
+  />
+</Base>
+
+<style>
+  .not-found {
+    max-width: 760px;
+    min-height: 60vh;
+    margin: 0 auto;
+    padding: 96px var(--page-gutter) 64px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  h1 {
+    margin: 0 0 16px;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 34px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+</style>

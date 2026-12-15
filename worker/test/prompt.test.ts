@@ -4,6 +4,7 @@ import resume from "../../content/resume.md";
 import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../src/budget";
 import { MAX_MESSAGE_LENGTH } from "../src/limits";
 import { HISTORY_TURNS } from "../src/model";
+import { withoutEmail } from "../src/chat-params";
 import { SYSTEM_PROMPT } from "../src/prompt";
 
 // The system prompt is built from content/ at bundle time; the budget reserve assumes it fits.
@@ -13,8 +14,9 @@ import { SYSTEM_PROMPT } from "../src/prompt";
 const tokensAtMost = (text: string) => Math.ceil(text.length / 2.5);
 
 describe("system prompt", () => {
-  it("carries the whole CV and the project stages", () => {
-    expect(SYSTEM_PROMPT).toContain(resume.trim());
+  it("carries the whole CV but its email, and the project stages", () => {
+    expect(SYSTEM_PROMPT).toContain(withoutEmail(resume).trim());
+    expect(SYSTEM_PROMPT).not.toMatch(/mailto:|@[\w-]+\./);
     expect(SYSTEM_PROMPT).toContain("CI — deterministic checks");
   });
 
