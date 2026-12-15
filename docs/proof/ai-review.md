@@ -43,4 +43,4 @@ an allow-list of tools.
   [48127906184](https://github.com/maksimTrs/maksimTrs.github.io/actions/runs/48127906184) is
   `skipped` — only `ai-review` starts a review.
 - The run is traced in Langfuse as environment `ci`, with `claude-sonnet-5-5` generations.
-- The bug was reverted before the merge (`f22c64d`).
+- The bug was reverted in the same PR (`bda0448`) before the merge (`f22c64d` on `main`).
