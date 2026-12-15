@@ -18,6 +18,12 @@ test.skip(
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
+  // An element screenshot is stitched from viewport frames, so the fixed "Back to top" would
+  // land mid-section. Hidden through CSSOM: the CSP blocks the <style> that stylePath injects.
+  // back-to-top.spec.ts checks the button itself.
+  await page
+    .locator("[data-back-to-top]")
+    .evaluate((el) => (el.style.display = "none"));
 }
 
 test("home page", async ({ page }) => {
