@@ -125,4 +125,14 @@ test.describe("chat states", () => {
       await expect(chat(page)).toHaveScreenshot(`chat-${name}.webp`);
     });
   }
+
+  test("07 unavailable at start", async ({ page }) => {
+    await stubChatBackend(page, { sessionStatus: 503 });
+    await open(page, "/?chat=1");
+    await chat(page).getByRole("button", { name: "Start chat" }).click();
+    await chat(page).getByText("temporarily unavailable").waitFor();
+    await expect(chat(page)).toHaveScreenshot(
+      "chat-07-unavailable-at-start.webp",
+    );
+  });
 });
