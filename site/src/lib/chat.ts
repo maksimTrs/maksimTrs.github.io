@@ -102,6 +102,12 @@ export const UNAVAILABLE: Refusal = {
   message: `The chat is temporarily unavailable. Please try again later. ${ELSEWHERE}`,
 };
 
+/** The visitor's own connection is down (navigator.onLine): not the backend's failure. */
+export const OFFLINE: Refusal = {
+  kind: "unavailable",
+  message: "You seem to be offline. Check your connection and try again.",
+};
+
 /** In place of an answer the Worker withheld: whatever streamed before the cut is replaced. */
 export const WITHHELD =
   "I can’t answer that. Ask me about Maksim’s experience or how this site is built.";
