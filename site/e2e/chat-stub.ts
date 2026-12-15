@@ -124,6 +124,36 @@ export async function stubChatBackend(
 }
 
 /**
+ * Breaks an answer mid-way, as a dropped connection does: the page's fetch of /api/chat gets
+ * the first chunks, then the stream errors.
+ */
+export async function breakAnswerMidStream(page: Page, chunks: string[]) {
+  await page.addInitScript(
+    (events: string) => {
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!url.endsWith("/api/chat")) return realFetch(input, init);
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(events));
+            setTimeout(() => {
+              controller.error(new TypeError("network error"));
+            }, 100);
+          },
+        });
+        return Promise.resolve(
+          new Response(body, {
+            headers: { "content-type": "text/event-stream; charset=utf-8" },
+          }),
+        );
+      };
+    },
+    answerStream(chunks).replace(/event: done[\s\S]*$/, ""),
+  );
+}
+
+/**
  * Keeps an answer streaming forever: the page's fetch of /api/chat gets the first chunks of
  * an event stream that never ends (route.fulfill can only send a whole body).
  */

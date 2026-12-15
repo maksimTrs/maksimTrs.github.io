@@ -102,6 +102,7 @@ const SUGGESTED = [
   import { CHAT_API_URL, TURNSTILE_SITE_KEY } from "astro:env/client";
   import {
     availableIn,
+    OFFLINE,
     parseEvents,
     readSaved,
     refusalFor,
@@ -121,6 +122,7 @@ const SUGGESTED = [
         action: string;
         callback: (token: string) => void;
         "error-callback": () => void;
+        "unsupported-callback": () => void;
       },
     ): string;
     remove(widgetId: string): void;
@@ -197,6 +199,8 @@ const SUGGESTED = [
     return turnstileLoaded;
   }
 
+  class UnsupportedBrowser extends Error {}
+
   /** Solves the challenge; resolves with the one-time Turnstile token. */
   async function solveChallenge(): Promise<string> {
     const turnstile = await loadTurnstile();
@@ -211,6 +215,11 @@ const SUGGESTED = [
         "error-callback": () => {
           turnstile.remove(id);
           reject(new Error("Turnstile challenge failed"));
+        },
+        // Without it an unsupported browser waits on "Checking…" for ever.
+        "unsupported-callback": () => {
+          turnstile.remove(id);
+          reject(new UnsupportedBrowser());
         },
       });
     });
@@ -266,9 +275,15 @@ const SUGGESTED = [
   // chat and then focuses the field, whose second open() would cut the first glide short.
   let opened = false;
 
+  // On a phone the full-screen chat is a screen of its own: it takes a history entry, so the
+  // Back gesture closes it instead of leaving the site. A reload keeps the entry (and its state).
+  const inHistory = () =>
+    (history.state as { chat?: boolean } | null)?.chat === true;
+
   function open(animate = true) {
     if (opened) return;
     opened = true;
+    if (phone.matches && !inHistory()) history.pushState({ chat: true }, "");
     morph(() => {
       if (phone.matches) chat.dataset.fullscreen = "";
       else chat.dataset.expanded = "";
@@ -281,7 +296,9 @@ const SUGGESTED = [
     }
   }
 
-  function close() {
+  /** `fromHistory`: Back already left the chat's entry; otherwise it is stepped back over. */
+  function close(fromHistory = false) {
+    if (!fromHistory && inHistory()) history.back();
     opened = false;
     morph(
       () => {
@@ -298,8 +315,17 @@ const SUGGESTED = [
     }
   }
 
-  back.addEventListener("click", close);
+  back.addEventListener("click", () => close());
+  addEventListener("popstate", () => {
+    // Only the phone's chat has an entry: on a desktop, Back after an anchor link keeps it wide.
+    if (opened && phone.matches && !inHistory()) close(true);
+  });
+  // Escape narrows the widened chat; the field keeps focus, so typing widens it again.
+  chat.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && opened) close();
+  });
   input.addEventListener("focus", () => open());
+  input.addEventListener("input", () => open());
 
   // --- Consent → session -------------------------------------------------------------------
 
@@ -373,7 +399,14 @@ const SUGGESTED = [
       input.focus();
     } catch (error) {
       console.warn("chat: could not start a session", error);
-      setStatus("Couldn’t start the chat. Please try again.", "error");
+      setStatus(
+        !navigator.onLine
+          ? OFFLINE.message
+          : error instanceof UnsupportedBrowser
+            ? "This browser can’t run the check that you’re human. Please try another browser."
+            : "Couldn’t start the chat. Please try again.",
+        "error",
+      );
       start.disabled = false;
     }
   });
@@ -522,10 +555,14 @@ const SUGGESTED = [
         answer.classList.add("streaming");
         // After the cursor: the bubble is a line tall only now.
         toEnd();
-        const finished = await stream(res, answer);
+        // A dropped connection rejects mid-read: what came stays, as a broken answer.
+        const finished = await stream(res, answer).catch((error: unknown) => {
+          console.warn("chat: the answer broke off", error);
+          return false;
+        });
         answer.classList.remove("streaming");
         const text = answer.textContent;
-        if (!finished) failed = UNAVAILABLE;
+        if (!finished) failed = navigator.onLine ? UNAVAILABLE : OFFLINE;
         else if (!text) answer.remove();
         if (text) remember("answer", text);
       } else {
@@ -538,7 +575,7 @@ const SUGGESTED = [
       }
     } catch (error) {
       console.warn("chat: the request failed", error);
-      failed = UNAVAILABLE;
+      failed = navigator.onLine ? UNAVAILABLE : OFFLINE;
     } finally {
       log.removeAttribute("aria-busy");
       busy = false;
