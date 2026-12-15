@@ -32,6 +32,7 @@ https://github.com/user-attachments/assets/f4c81776-88ef-4a65-93d4-093148a6a31d
 | Chat evals in the gate | **43** cases, every chat change | [43 / 43 passed, 3 runs in a row](docs/proof/chat-evals.md) |
 | Red-team attacks | **84** (prompt leaks, injection, invented facts) | [84 / 84 passed](docs/proof/red-team.md) |
 | Harness evals for Claude Code | **7** | [7 / 7 passed](docs/proof/harness-evals.md) |
+| AI review on a label | a planted fail-open kill switch | [found, first in the review](docs/proof/ai-review.md) |
 | Lighthouse | **≥ 90** in all four categories | [CI on `main`](docs/proof/ci-main.md#lighthouse-mobile-threshold-90) |
 | axe violations allowed | **0** | [CI on `main`](docs/proof/ci-main.md#accessibility-axe-wcag-22-aaa) |
 
