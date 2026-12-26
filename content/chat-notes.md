@@ -4,7 +4,7 @@ Facts the chat may use that do not belong in the CV. Read only by the chat: not 
 
 - Relocation: open to relocating to Germany, to Berlin or Munich, about two months after an offer.
 - Work permit: does not hold a German work permit yet; needs EU Blue Card sponsorship for himself and his family; his degree has already been checked and qualifies for a Blue Card.
-- Work format: prefers remote or hybrid work; can work remotely until he relocates and adapts to the team's time zone.
+- Work format: prefers remote or hybrid work; adapts to the team's time zone and can work remotely until he relocates.
 - Employment type: looking for full-time employment.
 - Target roles: Senior QA Engineer, SDET, QA Automation Engineer, AI for QA, AI Engineer; no industry preference.
 - Looking for next: a hands-on full-stack QA role (manual, automation and AI together), where he also builds QA processes and automates them with AI.
