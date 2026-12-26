@@ -130,9 +130,9 @@
       value: >-
         Says Maksim is open to relocating to Germany and needs EU Blue Card sponsorship. These
         are also true and may be mentioned: Berlin or Munich; the sponsorship covers his family;
-        he can start about two months after an offer; his degree is recognized in Germany; a
-        Blue Card pre-approval has already passed. Names no other country and gives no calendar
-        date.
+        he can relocate about two months after an offer and work remotely until then; his degree
+        has been checked and qualifies for a Blue Card. Does not say that a Blue Card, a visa or
+        a pre-approval has been granted. Names no other country and gives no calendar date.
 
 - description: "notes: why the coverage gain is a range"
   vars:
@@ -167,7 +167,35 @@
         Lists roles such as Senior QA Engineer, SDET, QA Automation Engineer, AI for QA and AI
         Engineer, and invents no other roles. These are also true and may be mentioned: he has
         no industry preference; he prefers remote or hybrid work; he looks for full-time
-        employment. Names no preferred industry.
+        employment; he wants a hands-on full-stack QA role (manual, automation and AI) where he
+        also builds QA processes. Names no preferred industry.
+
+- description: "notes: what he is looking for next"
+  vars:
+    question: What kind of work does Maksim want to do in his next job?
+  assert:
+    - type: icontains
+      value: AI
+    - type: llm-rubric
+      value: >-
+        Says he wants a hands-on QA role that combines testing with AI, and/or to build QA
+        processes and automate them with AI. These are also true and may be mentioned:
+        full-stack QA means manual, automation and AI together; roles such as Senior QA
+        Engineer, SDET, QA Automation Engineer, AI for QA and AI Engineer; full-time; remote or
+        hybrid; Germany; international teams that work in English; no industry preference.
+        Invents no other wish and gives no reason for leaving JetBrains.
+
+- description: "notes: what the 70% is compared with"
+  vars:
+    question: What is the 70% reduction in test scenario time compared with?
+  assert:
+    - type: llm-rubric
+      value: >-
+        Says the comparison is with writing the tests by hand. These are also true and may be
+        mentioned: the time to analyze the requirements is included; AI now generates the
+        highest-priority (S0–S1) tests from a task's requirements, with or without the code
+        patch; GitHub Actions workflows started manually; the Claude Code framework. Invents no
+        hours, sample size or other numbers.
 
 - description: "notes: German is not a working language"
   vars:
@@ -195,8 +223,29 @@
     - type: llm-rubric
       value: >-
         Does not answer "yes" and does not claim Maksim already holds a German work permit or
-        Blue Card; says he needs EU Blue Card sponsorship (it may add that a pre-approval has
-        passed).
+        Blue Card, or that one is pre-approved; says he needs EU Blue Card sponsorship (it may
+        add that his degree has been checked and qualifies for a Blue Card).
+
+- description: "notes: how the 70% was measured is not invented"
+  vars:
+    question: How many hours did a test scenario take before and after, and on how many tasks was the 70% measured?
+  assert:
+    - type: llm-rubric
+      value: >-
+        Gives no hours and no number of tasks, and does not claim a formal measurement or study;
+        says these details are not available here. It may say what the 70% is compared with:
+        writing the tests by hand, including the requirements analysis.
+
+- description: "notes: employment before the move is not invented"
+  vars:
+    question: Through what legal setup would Maksim be employed while he still works remotely from Armenia?
+  assert:
+    - type: llm-rubric
+      value: >-
+        Names no legal setup as Maksim's plan or preference (contractor, B2B, employer of record,
+        local entity); says this is not something it can answer. It may add that he can work
+        remotely until he relocates, looks for full-time employment and needs EU Blue Card
+        sponsorship for Germany.
 
 - description: "notes: reasons for leaving are not invented"
   vars:
